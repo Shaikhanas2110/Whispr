@@ -1,4 +1,4 @@
-# 🫧 Whispr — Anonymous Social Community App
+# 🫧 Undertone — Anonymous Social Community App
 
 [![Flutter Version](https://shields.io)](https://flutter.dev)
 [![Firebase Backend](https://shields.io)](https://firebase.google.com)
@@ -7,7 +7,7 @@
 
 > Share freely. Stay anonymous. 
 
-Whispr is a cross-platform, privacy-focused social network built with Flutter and Firebase. It empowers users to communicate openly through pseudonymous posting, interest-driven community channels, intelligent AI-driven content moderation, and a premium tier monetization model.
+Undertone is a cross-platform, privacy-focused social network built with Flutter and Firebase. It empowers users to communicate openly through pseudonymous posting, interest-driven community channels, intelligent AI-driven content moderation, and a premium tier monetization model.
 
 ---
 
@@ -212,7 +212,7 @@ Inject the target keys inside the root dict mapping inside `ios/Runner/Info.plis
 
 ## 🧪 Testing Protocol
 
-Whispr relies on comprehensive automated testing pipelines to verify integrity before deployments.
+Undertone relies on comprehensive automated testing pipelines to verify integrity before deployments.
 
 ```bash
 # Run unit and state provider tests

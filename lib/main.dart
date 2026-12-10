@@ -58,7 +58,7 @@ Future<void> main() async {
   }
 
   // Show the UI first; push setup must never block or crash app start-up.
-  runApp(const ProviderScope(child: WhisprApp()));
+  runApp(const ProviderScope(child: UndertoneApp()));
 
   if (firebaseReady) {
     _initPush();
@@ -75,15 +75,17 @@ Future<void> _initPush() async {
   }
 }
 
-class WhisprApp extends ConsumerWidget {
-  const WhisprApp({super.key});
+class UndertoneApp extends ConsumerWidget {
+  const UndertoneApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
-      title: 'Whispr',
+      // The Android "recent apps" card uses this title (via SystemChrome),
+      // not only the manifest label.
+      title: 'Undertone',
       debugShowCheckedModeBanner: false,
       theme: WTheme.light,
       darkTheme: WTheme.dark,

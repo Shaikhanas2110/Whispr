@@ -87,7 +87,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
               spacing: 8,
               runSpacing: 8,
               children: AppConstants.defaultCommunities.map((c) {
-                final color = Color(c['color'] as int);
                 return GestureDetector(
                   onTap: () {
                     Navigator.pop(ctx);
@@ -451,7 +450,7 @@ class _EmptyState extends StatelessWidget {
               border: Border.all(color: NewPalette.border, width: 1),
             ),
             child:
-                const Center(child: Text('🫧', style: TextStyle(fontSize: 36))),
+                const Center(child: Text('💬', style: TextStyle(fontSize: 36))),
           ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(
               begin: const Offset(1, 1),
               end: const Offset(1.08, 1.08),

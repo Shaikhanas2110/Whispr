@@ -1,3 +1,3 @@
-- When i change the theme , everything works perfectly but in the instance i change the theme , the panel that has the theme change switch does not change the theme , but if i close and open again it changes then
-- fix GIFs not playing 
-- Do some performance improvements if possible , especially for animations
+- [x] creating community shows 'no glyph' image as default
+- [x] deleting all data as user and then going to account shows 'not signed in' instead of automatically creating anonymous user
+- [x] the app name in recent apps shows as whispr not undertone

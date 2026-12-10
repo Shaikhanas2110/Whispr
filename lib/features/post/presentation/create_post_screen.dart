@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:giphy_get/giphy_get.dart';
 import 'package:video_player/video_player.dart';
 import 'package:whispr/features/community/data/community_service.dart';
@@ -15,6 +14,7 @@ import '../../post/data/post_service.dart';
 import '../../post/data/moderation_service.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/w_avatar.dart';
+import '../../../shared/widgets/w_gif_image.dart';
 import 'package:whispr/app/palette.dart';
 
 class CreatePostScreen extends ConsumerStatefulWidget {
@@ -157,10 +157,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       lang: GiphyLanguage.english,
       tabColor: NewPalette.primary,
     );
-    if (gif != null && gif.images?.original?.webp != null) {
+    if (gif != null) {
+      // Giphy's animated WebP is several times smaller than the GIF variant.
+      // Fall back to the GIF URL for the rare entries without WebP.
+      final url = gif.images?.original?.webp ?? gif.images?.original?.url;
+      if (!mounted || url == null) return;
       await _disposeVideoPreview();
+      if (!mounted) return;
       setState(() {
-        _gifUrl = gif.images!.original!.webp!;
+        _gifUrl = url;
         _image = null;
         _webImage = null;
         _video = null;
@@ -524,22 +529,13 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                           ),
                                   )
                                 : _gifUrl != null
-                                    ? CachedNetworkImage(
+                                    ? WGifImage(
                                         imageUrl: _gifUrl!,
                                         width: double.infinity,
                                         height: 200,
                                         fit: BoxFit.cover,
-                                        placeholder: (_, __) => Container(
-                                            height: 200,
-                                            color: NewPalette.primarySoft,
-                                            child: Center(
-                                                child:
-                                                    CircularProgressIndicator(
-                                                        color: NewPalette
-                                                            .primary))),
-                                        errorWidget: (_, __, ___) => Container(
-                                            height: 200,
-                                            color: NewPalette.primarySoft),
+                                        placeholderColor:
+                                            NewPalette.primarySoft,
                                       )
                                     : kIsWeb
                                         ? Image.memory(_webImage!,

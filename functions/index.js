@@ -99,7 +99,7 @@ exports.notifyFollowersOnNewPost = functions.firestore
       batch.set(notifRef, {
         userId: followerId,
         type: "newPost",
-        title: `${authorName} posted a new whispr`,
+        title: `${authorName} posted a new post on Undertone`,
         body: preview,
         postId,
         isRead: false,
@@ -126,7 +126,7 @@ exports.notifyFollowersOnNewPost = functions.firestore
     await sendPushAndCleanup(
       tokens,
       tokenOwners,
-      { title: `${authorName} posted a new whispr`, body: preview },
+      { title: `${authorName} posted a new post on Undertone`, body: preview },
       { postId, type: "newPost" },
     );
 
@@ -219,7 +219,7 @@ exports.notifyOnComment = functions.firestore
       type: comment.parentId ? "newReply" : "newComment",
       title: comment.parentId
         ? "Someone replied to your comment 💬"
-        : "New comment on your Whispr 💬",
+        : "New comment on your post 💬",
       body: comment.content.substring(0, 80),
       postId: comment.postId,
       isRead: false,
@@ -233,7 +233,7 @@ exports.notifyOnComment = functions.firestore
       {
         title: comment.parentId
           ? "Someone replied 💬"
-          : "New comment on your Whispr 💬",
+          : "New comment on your post 💬",
         body: comment.content.substring(0, 80),
       },
       { postId: comment.postId },
@@ -263,7 +263,7 @@ exports.notifyOnReaction = functions.firestore
     await db.collection("notifications").add({
       userId: post.authorId,
       type: "reaction",
-      title: `Someone reacted ${emoji} to your Whispr`,
+      title: `Someone reacted ${emoji} to your post`,
       body: post.content.substring(0, 60),
       postId: reaction.postId,
       isRead: false,
@@ -276,7 +276,7 @@ exports.notifyOnReaction = functions.firestore
       tokens,
       tokens.map(() => post.authorId),
       {
-        title: `Someone reacted ${emoji} to your Whispr`,
+        title: `Someone reacted ${emoji} to your post`,
         body: post.content.substring(0, 60),
       },
       { postId: reaction.postId },

@@ -10,6 +10,7 @@ import '../data/post_service.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../../../shared/widgets/w_avatar.dart';
 import '../../../shared/widgets/hashtag_text.dart';
+import '../../../shared/widgets/w_gif_image.dart';
 import '../presentation/post_video_player.dart';
 import 'package:whispr/app/palette.dart';
 
@@ -46,12 +47,12 @@ class _PostCardState extends ConsumerState<PostCard> {
   void didUpdateWidget(PostCard old) {
     super.didUpdateWidget(old);
     if (widget.post != old.post) {
-      setState(() {
-        _post = widget.post;
-        try {
-          _likeCount = (_post as dynamic).likeCount ?? 0;
-        } catch (_) {}
-      });
+      // The framework calls build() right after didUpdateWidget(), so there is
+      // no need to schedule another rebuild with setState here.
+      _post = widget.post;
+      try {
+        _likeCount = (_post as dynamic).likeCount ?? 0;
+      } catch (_) {}
     }
   }
 
@@ -146,6 +147,20 @@ class _PostCardState extends ConsumerState<PostCard> {
   @override
   Widget build(BuildContext context) {
     NewPalette.sync(context);
+    // Decode images at (roughly) their on-screen size instead of loading full
+    // resolution originals for every card in the feed.
+    final imageCacheWidth = min(
+      1440,
+      max(
+        320,
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round(),
+      ),
+    );
+    // Trust the flag, but also fall back to the URL extension so older posts
+    // (saved before isGif existed) still animate.
+    final isGif = _post.isGif || isAnimatedImageUrl(_post.imageUrl);
     return GestureDetector(
       onTap: widget.onTap ?? () => context.push('/post/${_post.id}'),
       child: Container(
@@ -214,21 +229,29 @@ class _PostCardState extends ConsumerState<PostCard> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: CachedNetworkImage(
-                        imageUrl: _post.imageUrl!,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) =>
-                            Container(height: 180, color: NewPalette.buttonBg),
-                        errorWidget: (_, __, ___) => Container(
-                          height: 180,
-                          color: NewPalette.buttonBg,
-                          child: Icon(Icons.broken_image_outlined,
-                              color: NewPalette.textMuted),
-                        ),
-                      ),
+                      child: isGif
+                          ? WGifImage(
+                              imageUrl: _post.imageUrl!,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              placeholderColor: NewPalette.buttonBg,
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: _post.imageUrl!,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              memCacheWidth: imageCacheWidth,
+                              placeholder: (_, __) => Container(
+                                  height: 180, color: NewPalette.buttonBg),
+                              errorWidget: (_, __, ___) => Container(
+                                height: 180,
+                                color: NewPalette.buttonBg,
+                                child: Icon(Icons.broken_image_outlined,
+                                    color: NewPalette.textMuted),
+                              ),
+                            ),
                     ),
-                    if (_post.isGif)
+                    if (isGif)
                       Positioned(
                         bottom: 8,
                         left: 8,

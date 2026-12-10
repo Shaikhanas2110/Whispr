@@ -107,7 +107,7 @@ class PushNotificationService {
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'whispr_default',
-          'Whispr notifications',
+          'Undertone notifications',
           importance: Importance.high,
           priority: Priority.high,
         ),

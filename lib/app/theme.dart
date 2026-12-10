@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,8 +98,11 @@ class WTheme {
     begin: Alignment.topCenter, end: Alignment.bottomCenter,
   );
 
-  static ThemeData get dark  => _build(isDark: true);
-  static ThemeData get light => _build(isDark: false);
+  // Built once. Recreating ThemeData (and all its GoogleFonts text styles)
+  // on every app rebuild is expensive, especially while animating a theme
+  // switch.
+  static final ThemeData dark  = _build(isDark: true);
+  static final ThemeData light = _build(isDark: false);
 
   static ThemeData _build({required bool isDark}) {
     final bg_       = isDark ? bg    : lBg;

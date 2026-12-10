@@ -11,8 +11,15 @@ class NewPalette {
 
   static bool isDark = false;
 
+  /// Sets the palette explicitly. Useful for widgets whose [Theme] is captured
+  /// at push time (e.g. modal bottom sheets) and therefore does not rebuild
+  /// when the app theme changes.
+  static void setDark(bool value) {
+    isDark = value;
+  }
+
   static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
+    setDark(Theme.of(context).brightness == Brightness.dark);
   }
 
   static Color _c(Color light, Color dark) => isDark ? dark : light;

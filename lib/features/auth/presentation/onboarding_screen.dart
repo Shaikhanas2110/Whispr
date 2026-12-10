@@ -126,7 +126,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 strokeWidth: 2, color: NewPalette.primary),
                           ),
                         rive.RiveFailed() => const Center(
-                            child: Text('🫧', style: TextStyle(fontSize: 48)),
+                            child: Text('💬', style: TextStyle(fontSize: 48)),
                           ),
                         rive.RiveLoaded() => rive.RiveWidget(
                             controller: state.controller,

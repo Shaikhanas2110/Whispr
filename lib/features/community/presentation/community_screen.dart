@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/community_service.dart';
+import '../domain/community_icon.dart';
 import 'package:whispr/app/palette.dart';
 
 class CommunityScreen extends ConsumerStatefulWidget {
@@ -174,7 +175,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text('🫧', style: TextStyle(fontSize: 40)),
+                        const Text('💬', style: TextStyle(fontSize: 40)),
                         const SizedBox(height: 12),
                         Text('No communities found',
                             style: TextStyle(
@@ -239,11 +240,11 @@ class _CreateCommunityModal extends ConsumerStatefulWidget {
 
 class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
   final _nameCtrl = TextEditingController();
-  String _selectedIcon = '🫧';
+  String _selectedIcon = defaultCommunityIcon;
   int _selectedColorValue = 0xFF1C1C1F;
 
   final List<String> _emojis = [
-    '🫧',
+    defaultCommunityIcon,
     '⚽',
     '🔥',
     '🎮',
@@ -513,8 +514,9 @@ class _CommunityCard extends ConsumerWidget {
         ? '${(realMembers / 1000).toStringAsFixed(1)}k'
         : '$realMembers';
 
-    final String badgeIcon =
-        data['icon'] as String? ?? data['emoji'] as String? ?? '🫧';
+    final String badgeIcon = normalizeCommunityIcon(
+      data['icon'] as String? ?? data['emoji'] as String?,
+    );
 
     return GestureDetector(
       onTap: () => context.push('/community/$communityId'),

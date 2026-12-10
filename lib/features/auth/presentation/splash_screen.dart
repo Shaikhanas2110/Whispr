@@ -70,7 +70,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                         fit: rive.Fit.cover,
                       ),
                     _ => const Center(
-                        child: Text('🫧', style: TextStyle(fontSize: 40)),
+                        child: Text('💬', style: TextStyle(fontSize: 40)),
                       ),
                   },
                 ),
