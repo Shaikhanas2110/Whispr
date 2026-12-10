@@ -2,23 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/community_service.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import '../domain/community_icon.dart';
+import 'package:whispr/app/palette.dart';
 
 class CommunityScreen extends ConsumerStatefulWidget {
   const CommunityScreen({super.key});
@@ -190,7 +175,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text('🫧', style: TextStyle(fontSize: 40)),
+                        const Text('💬', style: TextStyle(fontSize: 40)),
                         const SizedBox(height: 12),
                         Text('No communities found',
                             style: TextStyle(
@@ -255,11 +240,11 @@ class _CreateCommunityModal extends ConsumerStatefulWidget {
 
 class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
   final _nameCtrl = TextEditingController();
-  String _selectedIcon = '🫧';
+  String _selectedIcon = defaultCommunityIcon;
   int _selectedColorValue = 0xFF1C1C1F;
 
   final List<String> _emojis = [
-    '🫧',
+    defaultCommunityIcon,
     '⚽',
     '🔥',
     '🎮',
@@ -520,7 +505,7 @@ class _CommunityCard extends ConsumerWidget {
     final String communityId = data['id'] as String;
 
     final joinedAsync = ref.watch(joinedCommunitiesProvider);
-    final isJoined = joinedAsync.valueOrNull?.contains(communityId) ?? false;
+    final isJoined = joinedAsync.value?.contains(communityId) ?? false;
 
     final int baseMembers = data['members'] as int? ?? 0;
     final int realMembers = isJoined ? baseMembers + 1 : baseMembers;
@@ -529,8 +514,9 @@ class _CommunityCard extends ConsumerWidget {
         ? '${(realMembers / 1000).toStringAsFixed(1)}k'
         : '$realMembers';
 
-    final String badgeIcon =
-        data['icon'] as String? ?? data['emoji'] as String? ?? '🫧';
+    final String badgeIcon = normalizeCommunityIcon(
+      data['icon'] as String? ?? data['emoji'] as String?,
+    );
 
     return GestureDetector(
       onTap: () => context.push('/community/$communityId'),

@@ -8,6 +8,7 @@ import 'package:video_compress/video_compress.dart';
 import '../domain/post_model.dart';
 import '../../auth/domain/user_model.dart';
 import '../../../app/constants.dart';
+import '../../../app/env.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
@@ -123,12 +124,20 @@ class PostService {
     Uint8List? webImage,
     required String uid,
   }) async {
+    if (!AppEnv.hasCloudinary) {
+      throw StateError(
+        'Image upload is not configured. Pass CLOUDINARY_CLOUD_NAME and '
+        'CLOUDINARY_UPLOAD_PRESET via --dart-define.',
+      );
+    }
     try {
-      final uri =
-          Uri.parse("https://api.cloudinary.com/v1_1/dcfsy3pdj/image/upload");
+      final uri = Uri.parse(
+        'https://api.cloudinary.com/v1_1/'
+        '${AppEnv.cloudinaryCloudName}/image/upload',
+      );
 
       var request = http.MultipartRequest("POST", uri);
-      request.fields['upload_preset'] = 'anas2110';
+      request.fields['upload_preset'] = AppEnv.cloudinaryUploadPreset;
 
       if (file != null) {
         request.files.add(await http.MultipartFile.fromPath('file', file.path));
@@ -160,6 +169,12 @@ class PostService {
     required String uid,
     void Function(double progress)? onProgress,
   }) async {
+    if (!AppEnv.hasCloudinary) {
+      throw StateError(
+        'Video upload is not configured. Pass CLOUDINARY_CLOUD_NAME and '
+        'CLOUDINARY_UPLOAD_PRESET via --dart-define.',
+      );
+    }
     File? uploadFile = file;
     try {
       // Compress local video files before upload (mobile/desktop only —
@@ -188,11 +203,13 @@ class PostService {
         }
       }
 
-      final uri =
-          Uri.parse("https://api.cloudinary.com/v1_1/dcfsy3pdj/video/upload");
+      final uri = Uri.parse(
+        'https://api.cloudinary.com/v1_1/'
+        '${AppEnv.cloudinaryCloudName}/video/upload',
+      );
 
       var request = http.MultipartRequest("POST", uri);
-      request.fields['upload_preset'] = 'anas2110';
+      request.fields['upload_preset'] = AppEnv.cloudinaryUploadPreset;
 
       if (uploadFile != null) {
         request.files

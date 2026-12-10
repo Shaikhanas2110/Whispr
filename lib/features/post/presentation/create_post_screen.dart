@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:giphy_get/giphy_get.dart';
 import 'package:video_player/video_player.dart';
 import 'package:whispr/features/community/data/community_service.dart';
@@ -15,23 +14,9 @@ import '../../post/data/post_service.dart';
 import '../../post/data/moderation_service.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/w_avatar.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import '../../../shared/widgets/w_gif_image.dart';
+import '../../../app/env.dart';
+import 'package:whispr/app/palette.dart';
 
 class CreatePostScreen extends ConsumerStatefulWidget {
   final String? initialCommunityId;
@@ -167,16 +152,29 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 
   Future<void> _pickGif() async {
+    if (!AppEnv.hasGiphy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('GIF search is not configured for this build.'),
+        ),
+      );
+      return;
+    }
     final gif = await GiphyGet.getGif(
       context: context,
-      apiKey: 'xgoOqu43FnGUA7Rn9PMZOFZTjLU3XUPS',
+      apiKey: AppEnv.giphyApiKey,
       lang: GiphyLanguage.english,
       tabColor: NewPalette.primary,
     );
-    if (gif != null && gif.images?.original?.webp != null) {
+    if (gif != null) {
+      // Giphy's animated WebP is several times smaller than the GIF variant.
+      // Fall back to the GIF URL for the rare entries without WebP.
+      final url = gif.images?.original?.webp ?? gif.images?.original?.url;
+      if (!mounted || url == null) return;
       await _disposeVideoPreview();
+      if (!mounted) return;
       setState(() {
-        _gifUrl = gif.images!.original!.webp!;
+        _gifUrl = url;
         _image = null;
         _webImage = null;
         _video = null;
@@ -540,22 +538,13 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                           ),
                                   )
                                 : _gifUrl != null
-                                    ? CachedNetworkImage(
+                                    ? WGifImage(
                                         imageUrl: _gifUrl!,
                                         width: double.infinity,
                                         height: 200,
                                         fit: BoxFit.cover,
-                                        placeholder: (_, __) => Container(
-                                            height: 200,
-                                            color: NewPalette.primarySoft,
-                                            child: Center(
-                                                child:
-                                                    CircularProgressIndicator(
-                                                        color: NewPalette
-                                                            .primary))),
-                                        errorWidget: (_, __, ___) => Container(
-                                            height: 200,
-                                            color: NewPalette.primarySoft),
+                                        placeholderColor:
+                                            NewPalette.primarySoft,
                                       )
                                     : kIsWeb
                                         ? Image.memory(_webImage!,

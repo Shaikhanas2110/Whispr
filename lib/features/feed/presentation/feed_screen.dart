@@ -5,23 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../data/feed_provider.dart';
 import '../../post/presentation/post_card.dart';
 import '../../../app/constants.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF6B7280);
-}
+import 'package:whispr/app/palette.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
@@ -103,7 +87,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
               spacing: 8,
               runSpacing: 8,
               children: AppConstants.defaultCommunities.map((c) {
-                final color = Color(c['color'] as int);
                 return GestureDetector(
                   onTap: () {
                     Navigator.pop(ctx);
@@ -467,7 +450,7 @@ class _EmptyState extends StatelessWidget {
               border: Border.all(color: NewPalette.border, width: 1),
             ),
             child:
-                const Center(child: Text('🫧', style: TextStyle(fontSize: 36))),
+                const Center(child: Text('💬', style: TextStyle(fontSize: 36))),
           ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(
               begin: const Offset(1, 1),
               end: const Offset(1.08, 1.08),

@@ -5,23 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../post/domain/post_model.dart';
 import '../../post/presentation/post_card.dart';
 import '../../../app/constants.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import 'package:whispr/app/palette.dart';
 
 // ── Search Service ────────────────────────────────────────────
 class SearchService {

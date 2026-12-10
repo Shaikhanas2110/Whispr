@@ -7,8 +7,6 @@ class AppConstants {
   static const String reportsCollection = 'reports';
   static const String reactionsCollection = 'reactions';
 
-  static const giphyApiKey = 'xgoOqu43FnGUA7Rn9PMZOFZTjLU3XUPS';
-
   // Post limits
   static const int maxPostLength = 500;
   static const int maxPostLengthPremium = 1000;

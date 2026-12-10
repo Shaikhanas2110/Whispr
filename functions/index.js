@@ -99,7 +99,7 @@ exports.notifyFollowersOnNewPost = functions.firestore
       batch.set(notifRef, {
         userId: followerId,
         type: "newPost",
-        title: `${authorName} posted a new whispr`,
+        title: `${authorName} posted a new post on Undertone`,
         body: preview,
         postId,
         isRead: false,
@@ -126,7 +126,7 @@ exports.notifyFollowersOnNewPost = functions.firestore
     await sendPushAndCleanup(
       tokens,
       tokenOwners,
-      { title: `${authorName} posted a new whispr`, body: preview },
+      { title: `${authorName} posted a new post on Undertone`, body: preview },
       { postId, type: "newPost" },
     );
 
@@ -152,30 +152,57 @@ exports.processReport = functions.firestore
   });
 
 // ── Apply moderation strike ───────────────────────────────
+// This callable can mute or permanently ban an account, so it must only be
+// reachable by a moderator. Grant that with a custom claim:
+//   admin.auth().setCustomUserClaims(uid, {admin: true})
+// The strike counter is updated in a transaction so two moderators acting at
+// the same time cannot overwrite each other's increment.
 exports.applyStrike = functions.https.onCall(async (data, context) => {
-  if (!context.auth)
+  if (!context.auth) {
     throw new functions.https.HttpsError(
       "unauthenticated",
       "Must be signed in",
     );
-  const { userId, reason } = data;
-  const userRef = db.collection("users").doc(userId);
-  const userDoc = await userRef.get();
-  if (!userDoc.exists)
-    throw new functions.https.HttpsError("not-found", "User not found");
-  const currentStrikes = userDoc.data().strikeCount || 0;
-  const newStrikes = currentStrikes + 1;
-  const update = { strikeCount: newStrikes };
-  if (newStrikes === 2) {
-    update.isMuted = true;
-    update.muteEndsAt = admin.firestore.Timestamp.fromDate(
-      new Date(Date.now() + 60 * 60 * 1000),
-    );
-  } else if (newStrikes >= 3) {
-    update.isBanned = true;
   }
-  await userRef.update(update);
-  return { strikes: newStrikes };
+  if (context.auth.token.admin !== true) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "Only moderators can apply strikes",
+    );
+  }
+
+  const userId = data && data.userId;
+  if (typeof userId !== "string" || userId.length === 0) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "userId is required",
+    );
+  }
+
+  const userRef = db.collection("users").doc(userId);
+  const newStrikes = await db.runTransaction(async (transaction) => {
+    const userDoc = await transaction.get(userRef);
+    if (!userDoc.exists) {
+      throw new functions.https.HttpsError("not-found", "User not found");
+    }
+
+    const currentStrikes = userDoc.data().strikeCount || 0;
+    const nextStrikes = currentStrikes + 1;
+    const update = {strikeCount: nextStrikes};
+    if (nextStrikes === 2) {
+      update.isMuted = true;
+      update.muteEndsAt = admin.firestore.Timestamp.fromDate(
+        new Date(Date.now() + 60 * 60 * 1000),
+      );
+    } else if (nextStrikes >= 3) {
+      update.isBanned = true;
+    }
+
+    transaction.update(userRef, update);
+    return nextStrikes;
+  });
+
+  return {strikes: newStrikes};
 });
 
 // ── Auto-unmute scheduled job ─────────────────────────────
@@ -219,7 +246,7 @@ exports.notifyOnComment = functions.firestore
       type: comment.parentId ? "newReply" : "newComment",
       title: comment.parentId
         ? "Someone replied to your comment 💬"
-        : "New comment on your Whispr 💬",
+        : "New comment on your post 💬",
       body: comment.content.substring(0, 80),
       postId: comment.postId,
       isRead: false,
@@ -233,7 +260,7 @@ exports.notifyOnComment = functions.firestore
       {
         title: comment.parentId
           ? "Someone replied 💬"
-          : "New comment on your Whispr 💬",
+          : "New comment on your post 💬",
         body: comment.content.substring(0, 80),
       },
       { postId: comment.postId },
@@ -263,7 +290,7 @@ exports.notifyOnReaction = functions.firestore
     await db.collection("notifications").add({
       userId: post.authorId,
       type: "reaction",
-      title: `Someone reacted ${emoji} to your Whispr`,
+      title: `Someone reacted ${emoji} to your post`,
       body: post.content.substring(0, 60),
       postId: reaction.postId,
       isRead: false,
@@ -276,7 +303,7 @@ exports.notifyOnReaction = functions.firestore
       tokens,
       tokens.map(() => post.authorId),
       {
-        title: `Someone reacted ${emoji} to your Whispr`,
+        title: `Someone reacted ${emoji} to your post`,
         body: post.content.substring(0, 60),
       },
       { postId: reaction.postId },

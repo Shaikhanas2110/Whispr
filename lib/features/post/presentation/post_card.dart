@@ -10,26 +10,9 @@ import '../data/post_service.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../../../shared/widgets/w_avatar.dart';
 import '../../../shared/widgets/hashtag_text.dart';
+import '../../../shared/widgets/w_gif_image.dart';
 import '../presentation/post_video_player.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary =>
-      isDark ? const Color(0xFF1C1C1F) : const Color(0xFF1C1C1F);
-  static Color get background =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFF1C1C1F) : const Color(0xFF1C1C1F);
-
-  static Color get glassBorder => const Color(0xFFE5E7EB);
-  static Color get textMuted => const Color(0xFF6B7280);
-  static Color get buttonBg => const Color(0xFFF9FAFB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-}
+import 'package:whispr/app/palette.dart';
 
 class PostCard extends ConsumerStatefulWidget {
   final WPost post;
@@ -64,12 +47,12 @@ class _PostCardState extends ConsumerState<PostCard> {
   void didUpdateWidget(PostCard old) {
     super.didUpdateWidget(old);
     if (widget.post != old.post) {
-      setState(() {
-        _post = widget.post;
-        try {
-          _likeCount = (_post as dynamic).likeCount ?? 0;
-        } catch (_) {}
-      });
+      // The framework calls build() right after didUpdateWidget(), so there is
+      // no need to schedule another rebuild with setState here.
+      _post = widget.post;
+      try {
+        _likeCount = (_post as dynamic).likeCount ?? 0;
+      } catch (_) {}
     }
   }
 
@@ -140,8 +123,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                 final preview = _post.content.length > 100
                     ? '${_post.content.substring(0, 100)}…'
                     : _post.content;
-                await Share.share('$preview\n\n$url',
-                    subject: 'Check this out on Undertone');
+                await SharePlus.instance.share(ShareParams(
+                    text: '$preview\n\n$url',
+                    subject: 'Check this out on Undertone'));
               },
             ),
             _MenuTile(
@@ -163,6 +147,20 @@ class _PostCardState extends ConsumerState<PostCard> {
   @override
   Widget build(BuildContext context) {
     NewPalette.sync(context);
+    // Decode images at (roughly) their on-screen size instead of loading full
+    // resolution originals for every card in the feed.
+    final imageCacheWidth = min(
+      1440,
+      max(
+        320,
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round(),
+      ),
+    );
+    // Trust the flag, but also fall back to the URL extension so older posts
+    // (saved before isGif existed) still animate.
+    final isGif = _post.isGif || isAnimatedImageUrl(_post.imageUrl);
     return GestureDetector(
       onTap: widget.onTap ?? () => context.push('/post/${_post.id}'),
       child: Container(
@@ -231,21 +229,29 @@ class _PostCardState extends ConsumerState<PostCard> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: CachedNetworkImage(
-                        imageUrl: _post.imageUrl!,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) =>
-                            Container(height: 180, color: NewPalette.buttonBg),
-                        errorWidget: (_, __, ___) => Container(
-                          height: 180,
-                          color: NewPalette.buttonBg,
-                          child: Icon(Icons.broken_image_outlined,
-                              color: NewPalette.textMuted),
-                        ),
-                      ),
+                      child: isGif
+                          ? WGifImage(
+                              imageUrl: _post.imageUrl!,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              placeholderColor: NewPalette.buttonBg,
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: _post.imageUrl!,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              memCacheWidth: imageCacheWidth,
+                              placeholder: (_, __) => Container(
+                                  height: 180, color: NewPalette.buttonBg),
+                              errorWidget: (_, __, ___) => Container(
+                                height: 180,
+                                color: NewPalette.buttonBg,
+                                child: Icon(Icons.broken_image_outlined,
+                                    color: NewPalette.textMuted),
+                              ),
+                            ),
                     ),
-                    if (_post.isGif)
+                    if (isGif)
                       Positioned(
                         bottom: 8,
                         left: 8,
@@ -364,7 +370,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                 GestureDetector(
                   onTap: () async {
                     final url = 'https://undertone.app/post/${_post.id}';
-                    await Share.share(_post.content + '\n\n' + url);
+                    await SharePlus.instance
+                        .share(ShareParams(text: '${_post.content}\n\n$url'));
                   },
                   child: Container(
                     width: 32,

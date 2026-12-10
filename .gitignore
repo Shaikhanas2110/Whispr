@@ -1,3 +1,10 @@
+# Local app secrets (single source of truth)
+/secrets.json
+/android/app/google-services.json
+/.env
+/.env.local
+/functions/.env
+
 # Miscellaneous
 *.class
 *.log

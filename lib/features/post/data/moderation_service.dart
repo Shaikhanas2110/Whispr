@@ -1,6 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -40,6 +39,7 @@ class ModerationService {
   static const Duration _timeout = Duration(seconds: 10);
 
   static String get baseUrl {
+    if (_overrideUrl.isNotEmpty) return _overrideUrl;
     return 'https://undertone-server.vercel.app';
   }
 

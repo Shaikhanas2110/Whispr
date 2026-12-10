@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/constants.dart';
+import '../domain/community_icon.dart';
 
 final communityServiceProvider =
     Provider<CommunityService>((ref) => CommunityService());
@@ -51,7 +52,7 @@ class CommunityService {
         combinedList.add({
           'id': doc.id,
           'name': data['name'] ?? doc.id,
-          'icon': data['icon'] ?? '💬',
+          'icon': normalizeCommunityIcon(data['icon'] as String?),
           'color': data['color'] ?? 0xFFB5B5B5,
           'members': data['memberCount'] ?? 0,
         });
@@ -65,7 +66,7 @@ class CommunityService {
     final String docId = communityData['id'] as String;
     await _db.collection(AppConstants.communitiesCollection).doc(docId).set({
       'name': communityData['name'],
-      'icon': communityData['icon'],
+      'icon': normalizeCommunityIcon(communityData['icon'] as String?),
       'color': communityData['color'],
       'memberCount': communityData['members'],
       'createdAt': FieldValue.serverTimestamp(),

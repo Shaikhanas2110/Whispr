@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -10,25 +11,11 @@ import '../../auth/data/auth_service.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../presentation/post_video_player.dart';
 import '../../../shared/widgets/w_avatar.dart';
+import '../../../shared/widgets/w_gif_image.dart';
 import '../../../app/constants.dart';
+import '../../../app/env.dart';
 import 'package:share_plus/share_plus.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import 'package:whispr/app/palette.dart';
 
 class PostDetailScreen extends ConsumerStatefulWidget {
   final String postId;
@@ -63,14 +50,26 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 
   Future<void> _pickCommentGif() async {
+    if (!AppEnv.hasGiphy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('GIF search is not configured for this build.'),
+        ),
+      );
+      return;
+    }
     final gif = await GiphyGet.getGif(
       context: context,
-      apiKey: 'xgoOqu43FnGUA7Rn9PMZOFZTjLU3XUPS',
+      apiKey: AppEnv.giphyApiKey,
       lang: GiphyLanguage.english,
       tabColor: NewPalette.primary,
     );
-    if (gif != null && gif.images?.original?.webp != null) {
-      setState(() => _commentGifUrl = gif.images!.original!.webp!);
+    if (gif != null) {
+      // Giphy's animated WebP is several times smaller than the GIF variant.
+      // Fall back to the GIF URL for the rare entries without WebP.
+      final url = gif.images?.original?.webp ?? gif.images?.original?.url;
+      if (!mounted || url == null) return;
+      setState(() => _commentGifUrl = url);
     }
   }
 
@@ -246,22 +245,22 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           IconButton(
             icon: Icon(Icons.share_outlined, color: NewPalette.white, size: 20),
             onPressed: () async {
-              final post =
-                  ref.read(_postDetailProvider(widget.postId)).valueOrNull;
+              final post = ref.read(_postDetailProvider(widget.postId)).value;
               if (post != null) {
                 final url = 'https://undertone.app/post/${post.id}';
                 final preview = post.content.length > 100
                     ? '${post.content.substring(0, 100)}…'
                     : post.content;
-                await Share.share('$preview\n\n$url',
-                    subject: 'Check this out on Undertone');
+                await SharePlus.instance.share(ShareParams(
+                    text: '$preview\n\n$url',
+                    subject: 'Check this out on Undertone'));
               }
             },
           ),
           postAsync.maybeWhen(
             data: (post) {
               if (post == null) return const SizedBox.shrink();
-              final currentUserId = currentUserAsync.valueOrNull?.uid;
+              final currentUserId = currentUserAsync.value?.uid;
               if (currentUserId == post.authorId) {
                 return IconButton(
                   icon: const Icon(Icons.delete_outline_rounded,
@@ -485,11 +484,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: CachedNetworkImage(
+                          child: WGifImage(
                             imageUrl: _commentGifUrl!,
                             height: 100,
                             width: double.infinity,
                             fit: BoxFit.cover,
+                            placeholderColor: NewPalette.primarySoft,
                           ),
                         ),
                         Positioned(
@@ -627,6 +627,16 @@ class _PostDetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     NewPalette.sync(context);
+    final imageCacheWidth = min(
+      1440,
+      max(
+        320,
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round(),
+      ),
+    );
+    final isGif = post.isGif || isAnimatedImageUrl(post.imageUrl);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -701,21 +711,29 @@ class _PostDetailBody extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: CachedNetworkImage(
-                    imageUrl: post.imageUrl!,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) =>
-                        Container(height: 200, color: NewPalette.primarySoft),
-                    errorWidget: (_, __, ___) => Container(
-                      height: 200,
-                      color: NewPalette.primarySoft,
-                      child: Icon(Icons.broken_image_outlined,
-                          color: NewPalette.surfaceMuted),
-                    ),
-                  ),
+                  child: isGif
+                      ? WGifImage(
+                          imageUrl: post.imageUrl!,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          placeholderColor: NewPalette.primarySoft,
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: post.imageUrl!,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          memCacheWidth: imageCacheWidth,
+                          placeholder: (_, __) => Container(
+                              height: 200, color: NewPalette.primarySoft),
+                          errorWidget: (_, __, ___) => Container(
+                            height: 200,
+                            color: NewPalette.primarySoft,
+                            child: Icon(Icons.broken_image_outlined,
+                                color: NewPalette.surfaceMuted),
+                          ),
+                        ),
                 ),
-                if (post.isGif)
+                if (isGif)
                   Positioned(
                     top: 8,
                     right: 8,
@@ -877,11 +895,12 @@ class _RenderedCommentNode extends StatelessWidget {
                       const SizedBox(height: 6),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: CachedNetworkImage(
+                        child: WGifImage(
                           imageUrl: comment.gifUrl!,
                           width: isNestedReply ? 160 : 180,
                           height: isNestedReply ? 100 : 120,
                           fit: BoxFit.cover,
+                          placeholderColor: NewPalette.primarySoft,
                         ),
                       ),
                     ],

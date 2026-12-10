@@ -10,23 +10,7 @@ import '../../../shared/widgets/w_avatar.dart';
 import '../../../app/constants.dart';
 import '../../community/data/community_service.dart';
 import '../../../app/theme.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import 'package:whispr/app/palette.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -129,7 +113,9 @@ class ProfileScreen extends ConsumerWidget {
   void _showSettings(BuildContext context, WidgetRef ref) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: NewPalette.background,
+      // The sheet paints its own background so it can follow the theme while
+      // it is open (the route captures the theme at push time otherwise).
+      backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -233,7 +219,7 @@ class _ProfileBody extends ConsumerWidget {
                 fontSize: 13,
                 fontFamily: 'Nunito')
             .tText(
-                'All your posts, comments, and account data will be permanently deleted. This action cannot be undone.'),
+                'All your posts, comments, and account data will be permanently deleted. This action cannot be undone. A fresh anonymous identity will be created automatically.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -246,17 +232,60 @@ class _ProfileBody extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
+              // Capture these before signing out: the profile body is rebuilt
+              // (and this context unmounted) as soon as auth state becomes
+              // null, which used to cancel the navigation to onboarding.
+              final router = GoRouter.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              final auth = ref.read(authServiceProvider);
               final db = FirebaseFirestore.instance;
               final uid = user.uid;
-              await db
-                  .collection(AppConstants.usersCollection)
-                  .doc(uid)
-                  .update({
-                'deleted': true,
-                'deletedAt': FieldValue.serverTimestamp(),
-              });
-              await ref.read(authServiceProvider).signOut();
-              if (context.mounted) context.go('/onboarding');
+
+              try {
+                await db
+                    .collection(AppConstants.usersCollection)
+                    .doc(uid)
+                    .update({
+                  'deleted': true,
+                  'deletedAt': FieldValue.serverTimestamp(),
+                });
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(
+                  content: Text('Failed to delete data: $e',
+                      style: const TextStyle(fontFamily: 'Nunito')),
+                  backgroundColor: Colors.redAccent,
+                ));
+                return;
+              }
+
+              try {
+                // The old account (including its auth user) is removed by the
+                // GDPR Cloud Function. Give the user a brand-new anonymous
+                // identity right away instead of leaving the app signed out.
+                await auth.signOut();
+                await auth.signInAnonymously();
+                router.go('/feed');
+                messenger.showSnackBar(SnackBar(
+                  content: const Text(
+                      'All data deleted. A new anonymous identity was created.',
+                      style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
+                  backgroundColor: NewPalette.primary,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ));
+              } catch (e) {
+                router.go('/onboarding');
+                messenger.showSnackBar(SnackBar(
+                  content: Text(
+                      'Data deleted, but a new identity could not be created: $e',
+                      style: const TextStyle(fontFamily: 'Nunito')),
+                  backgroundColor: Colors.redAccent,
+                ));
+              }
             },
             style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.redAccent,
@@ -305,8 +334,11 @@ class _ProfileBody extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
+              // Navigate through the app-level router after sign-out: this
+              // widget is unmounted when auth state becomes null.
+              final router = GoRouter.of(context);
               await ref.read(authServiceProvider).signOut();
-              if (context.mounted) context.go('/onboarding');
+              router.go('/onboarding');
             },
             style: ElevatedButton.styleFrom(
                 backgroundColor: NewPalette.primarySoft,
@@ -723,68 +755,87 @@ class _SettingsSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    NewPalette.sync(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 36),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: NewPalette.border,
-                  borderRadius: BorderRadius.circular(2)),
+    // A modal bottom sheet captures the ambient theme when it is pushed, so
+    // Theme.of(context) inside it stays on the old brightness. Watch the
+    // provider instead and provide a fresh Theme to the whole sheet so all
+    // children (and NewPalette.sync) pick up the new colours immediately.
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    NewPalette.setDark(isDark);
+
+    return Theme(
+      data: isDark ? WTheme.dark : WTheme.light,
+      child: Container(
+        decoration: BoxDecoration(
+          color: NewPalette.background,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 36),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: NewPalette.border,
+                        borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text('Settings',
+                    style: TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: NewPalette.white)),
+                const SizedBox(height: 16),
+                _SettingsRow(
+                  icon: isDark
+                      ? Icons.dark_mode_outlined
+                      : Icons.light_mode_outlined,
+                  label: 'Dark Mode',
+                  trailing: Switch(
+                      value: isDark,
+                      onChanged: (_) =>
+                          ref.read(themeModeProvider.notifier).toggle(),
+                      activeThumbColor: NewPalette.primary),
+                ),
+                _SettingsRow(
+                  icon: Icons.notifications_outlined,
+                  label: 'Push Notifications',
+                  trailing: Switch(
+                      value: true,
+                      onChanged: (_) {},
+                      activeThumbColor: NewPalette.primary),
+                ),
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: _SettingsRow(
+                    icon: Icons.privacy_tip_outlined,
+                    label: 'Privacy Policy',
+                    trailing: Icon(Icons.open_in_new,
+                        size: 16, color: NewPalette.surfaceMuted),
+                  ),
+                ),
+                _SettingsRow(
+                  icon: Icons.info_outline_rounded,
+                  label: 'App Version',
+                  trailing: Text('1.0.0',
+                      style: TextStyle(
+                          fontFamily: 'Nunito',
+                          color: NewPalette.surfaceMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600)),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 18),
-          Text('Settings',
-              style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: NewPalette.white)),
-          const SizedBox(height: 16),
-          _SettingsRow(
-            icon: NewPalette.isDark
-                ? Icons.dark_mode_outlined
-                : Icons.light_mode_outlined,
-            label: 'Dark Mode',
-            trailing: Switch(
-                value: NewPalette.isDark,
-                onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
-                activeColor: NewPalette.primary),
-          ),
-          _SettingsRow(
-            icon: Icons.notifications_outlined,
-            label: 'Push Notifications',
-            trailing: Switch(
-                value: true,
-                onChanged: (_) {},
-                activeColor: NewPalette.primary),
-          ),
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: _SettingsRow(
-              icon: Icons.privacy_tip_outlined,
-              label: 'Privacy Policy',
-              trailing: Icon(Icons.open_in_new,
-                  size: 16, color: NewPalette.surfaceMuted),
-            ),
-          ),
-          _SettingsRow(
-            icon: Icons.info_outline_rounded,
-            label: 'App Version',
-            trailing: Text('1.0.0',
-                style: TextStyle(
-                    fontFamily: 'Nunito',
-                    color: NewPalette.surfaceMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600)),
-          ),
-        ],
+        ),
       ),
     );
   }

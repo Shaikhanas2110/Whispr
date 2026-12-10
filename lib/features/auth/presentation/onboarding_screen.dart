@@ -3,25 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
-import 'package:rive/rive.dart';
+import 'package:rive/rive.dart' as rive;
 import '../data/auth_service.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import 'package:whispr/app/palette.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -35,10 +19,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _page = 0;
   bool _loading = false;
 
-  StateMachineController? _stateMachineController;
-  SMIBool? _identityStateInput;
-  SMIBool? _discoveryStateInput;
-  SMIBool? _securityStateInput;
+  late final rive.FileLoader _riveLoader = rive.FileLoader.fromAsset(
+    'assets/images/welcome3.riv',
+    riveFactory: rive.Factory.rive,
+  );
 
   static const _pages = [
     _PageData(
@@ -63,14 +47,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           'Moderation systems keep Undertone a safe, healthy space for all.',
     ),
   ];
-
-  void _updateRiveInputs(int activeIndex) {
-    if (_stateMachineController == null) return;
-
-    _identityStateInput?.value = (activeIndex == 0);
-    _discoveryStateInput?.value = (activeIndex == 1);
-    _securityStateInput?.value = (activeIndex == 2);
-  }
 
   Future<void> _getStarted() async {
     setState(() => _loading = true);
@@ -98,7 +74,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   void dispose() {
-    _stateMachineController?.dispose();
+    _riveLoader.dispose();
     _pageCtrl.dispose();
     super.dispose();
   }
@@ -142,13 +118,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(11),
-                    child: RiveAnimation.asset(
-                      'assets/images/welcome3.riv',
-                      fit: BoxFit.contain,
-                      placeHolder: Center(
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: NewPalette.primary),
-                      ),
+                    child: rive.RiveWidgetBuilder(
+                      fileLoader: _riveLoader,
+                      builder: (context, state) => switch (state) {
+                        rive.RiveLoading() => Center(
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: NewPalette.primary),
+                          ),
+                        rive.RiveFailed() => const Center(
+                            child: Text('💬', style: TextStyle(fontSize: 48)),
+                          ),
+                        rive.RiveLoaded() => rive.RiveWidget(
+                            controller: state.controller,
+                            fit: rive.Fit.contain,
+                          ),
+                      },
                     ),
                   ),
                 ),
@@ -160,7 +144,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _pageCtrl,
                 onPageChanged: (i) {
                   setState(() => _page = i);
-                  _updateRiveInputs(i);
                 },
                 itemCount: _pages.length,
                 physics: const BouncingScrollPhysics(),

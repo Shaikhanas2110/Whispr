@@ -67,7 +67,10 @@ class HashtagText extends StatelessWidget {
 
 /// Shares a post as a deep link.
 Future<void> sharePost(String postId, String preview) async {
-  final url = 'https://whispr.app/post/$postId';
-  final text = '${preview.length > 100 ? '${preview.substring(0, 100)}…' : preview}\n\n$url';
-  await Share.share(text, subject: 'Check this Whispr 🫧');
+  final url = 'https://undertone.app/post/$postId';
+  final text =
+      '${preview.length > 100 ? '${preview.substring(0, 100)}…' : preview}\n\n$url';
+  await SharePlus.instance.share(
+    ShareParams(text: text, subject: 'Check this on Undertone 💬'),
+  );
 }

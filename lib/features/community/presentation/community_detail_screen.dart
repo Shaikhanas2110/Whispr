@@ -5,24 +5,9 @@ import '../../post/data/post_service.dart';
 import '../../post/domain/post_model.dart';
 import '../../post/presentation/post_card.dart';
 import '../data/community_service.dart';
+import '../domain/community_icon.dart';
 import '../../../app/constants.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import 'package:whispr/app/palette.dart';
 
 class CommunityDetailScreen extends ConsumerWidget {
   final String communityId;
@@ -36,7 +21,7 @@ class CommunityDetailScreen extends ConsumerWidget {
     final communitiesAsync = ref.watch(communitiesStreamProvider);
 
     final normalizedTargetId = communityId.trim().toLowerCase();
-    final isJoined = joinedAsync.valueOrNull?.any(
+    final isJoined = joinedAsync.value?.any(
           (id) => id.trim().toLowerCase() == normalizedTargetId,
         ) ??
         false;
@@ -44,11 +29,19 @@ class CommunityDetailScreen extends ConsumerWidget {
     final Map<String, dynamic> meta = communitiesAsync.maybeWhen(
       data: (list) => list.firstWhere(
         (c) => (c['id'] as String).trim().toLowerCase() == normalizedTargetId,
-        orElse: () => {'name': communityId, 'icon': '🫧', 'color': 0xFF1C1C1F},
+        orElse: () => {
+          'name': communityId,
+          'icon': defaultCommunityIcon,
+          'color': 0xFF1C1C1F,
+        },
       ),
       orElse: () => AppConstants.defaultCommunities.firstWhere(
         (c) => (c['id'] as String).trim().toLowerCase() == normalizedTargetId,
-        orElse: () => {'name': communityId, 'icon': '🫧', 'color': 0xFF1C1C1F},
+        orElse: () => {
+          'name': communityId,
+          'icon': defaultCommunityIcon,
+          'color': 0xFF1C1C1F,
+        },
       ),
     );
 
@@ -139,7 +132,7 @@ class CommunityDetailScreen extends ConsumerWidget {
                     ),
                     child: Center(
                       child: Text(
-                        meta['icon'] as String? ?? '🫧',
+                        normalizeCommunityIcon(meta['icon'] as String?),
                         style: const TextStyle(fontSize: 24),
                       ),
                     ),
@@ -202,7 +195,7 @@ class CommunityDetailScreen extends ConsumerWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text('🫧', style: TextStyle(fontSize: 36)),
+                          const Text('💬', style: TextStyle(fontSize: 36)),
                           const SizedBox(height: 12),
                           Text(
                             'Be the first to share here!',
