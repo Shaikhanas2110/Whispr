@@ -13,6 +13,7 @@ import '../presentation/post_video_player.dart';
 import '../../../shared/widgets/w_avatar.dart';
 import '../../../shared/widgets/w_gif_image.dart';
 import '../../../app/constants.dart';
+import '../../../app/env.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:whispr/app/palette.dart';
 
@@ -49,9 +50,17 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 
   Future<void> _pickCommentGif() async {
+    if (!AppEnv.hasGiphy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('GIF search is not configured for this build.'),
+        ),
+      );
+      return;
+    }
     final gif = await GiphyGet.getGif(
       context: context,
-      apiKey: 'xgoOqu43FnGUA7Rn9PMZOFZTjLU3XUPS',
+      apiKey: AppEnv.giphyApiKey,
       lang: GiphyLanguage.english,
       tabColor: NewPalette.primary,
     );

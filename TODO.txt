@@ -1,3 +1,262 @@
+# Undertone repo audit — issues to fix
+# Nothing here has been fixed yet; only this file was changed.
+# Priority: P0 = security/data loss/blocking, P1 = broken core feature,
+#           P2 = correctness/quality, P3 = tooling/polish.
+
+## Completed earlier
 - [x] creating community shows 'no glyph' image as default
 - [x] deleting all data as user and then going to account shows 'not signed in' instead of automatically creating anonymous user
 - [x] the app name in recent apps shows as whispr not undertone
+
+## P0 — Firestore rules vs. actual client writes
+The deployed rules may differ, but the repo rules currently deny many writes
+the app performs. Every item below either breaks a feature or silently fails.
+
+- [ ] `users` update only allows `pseudonym`, `avatarColorIndex`, `fcmToken`,
+      `joinedCommunities` (firestore.rules:34-38). This denies the `postCount`
+      increment in `PostService.createPost` and the `deleted`/`deletedAt`
+      update in the profile delete flow. Align rules with every client write or
+      move these writes to Cloud Functions.
+- [ ] `posts` update only allows the author, within 15 minutes, and only
+      `content`/`status` (firestore.rules:49-52). This denies `reactions.*`,
+      `likeCount`, `commentCount`, and `trendScore` updates done by
+      `reactToPost`, `likePost`, `addComment`, and the `updateTrendScore`
+      function (function uses admin, but client writes still fail). Make
+      counters server-authoritative and update the rules accordingly.
+- [ ] `comments` update only allows `content` within 15 minutes
+      (firestore.rules:62-64), so `likeComment`'s `likeCount` update is denied.
+      The `comments/{id}/likes/{uid}` subcollection has no rule at all, so
+      comment likes always fail.
+- [ ] `communities` is `allow write: if false` (firestore.rules:79-82), but
+      `CommunityService.saveCustomCommunity`, `joinCommunity`, and
+      `leaveCommunity` write to it. Community creation/join/leave is broken;
+      join/leave also increments `memberCount` in the same batch, so one
+      denied write fails the whole batch.
+- [ ] The `notifications` collection has no `match` block at all, so
+      `streamForUser`, `markRead`, `markAllRead`, `deleteNotification`, and
+      `deleteAll` are denied. Add per-user read/update/delete rules.
+- [ ] `users` read is `if isAuth()` (firestore.rules:32), so any signed-in
+      user can read every user document, including `fcmTokens`, `isMuted`,
+      and `isBanned`. Restrict to owner/admin or split public profile data
+      into a separate collection.
+- [ ] `posts` read is `resource.data.status == 'active' || isAuth()`
+      (firestore.rules:44), so any signed-in user can read `removed` and
+      `under_review` posts. Confirm this is intended; otherwise limit to
+      authors/moderators.
+- [ ] `reactions` create only checks `userId == auth.uid`
+      (firestore.rules:69-76); it does not validate `postId` or
+      `reactionType`. Any auth user can write arbitrary reaction documents.
+- [ ] `reports` create has no rate limit or dedup, and `processReport` hides a
+      post after 5 reports. Any user can mass-report to censor a post. Add
+      per-user/post dedup and server-side thresholds.
+- [ ] There are no Firestore rules unit tests. Add `@firebase/rules-unit-testing`
+      tests covering every collection and the delete/moderation paths.
+
+## P0 — Security and data loss (app + functions)
+
+- [x] `applyStrike` callable had no admin/authorization check
+      (functions/index.js). Any signed-in user could increment any user's
+      strikes, mute them, or ban them. Fixed: requires an `admin: true`
+      custom claim, validates `userId`, and increments the strike counter in
+      a transaction. Grant the claim with
+      `admin.auth().setCustomUserClaims(uid, {admin: true})`.
+- [ ] `updateTrendScore` is an `onUpdate` trigger that writes `trendScore` to
+      the same post (functions/index.js:43-55). That write re-triggers the
+      function, causing an infinite write loop and runaway billing. Skip
+      updates that only change `trendScore`, or compute scores in a scheduled
+      job.
+- [ ] `onUserDeleted` only runs on a `users` document update with `deleted`
+      set (functions/index.js:287-345), but the client cannot write `deleted`
+      under the rules, so the GDPR function never runs. It is also
+      non-atomic, can exceed the 500-write batch limit, and does not delete
+      storage/Cloudinary media, comment likes, or reports. Move to an Auth
+      `onDelete` trigger with batched/recursive deletion.
+- [x] The Giphy API key, Cloudinary cloud name + unsigned upload preset, and
+      Firebase API keys were hard-coded in the client
+      (`lib/app/constants.dart`, `lib/firebase_options.dart`,
+      `create_post_screen.dart`, `post_detail_screen.dart`,
+      `post_service.dart`, `android/app/google-services.json`). Fixed: all
+      values now live in one gitignored `secrets.json` at the repository root,
+      loaded at start-up through `lib/app/env.dart`; Firebase options are built
+      from it in `lib/firebase_options.dart`, and Android generates its
+      gitignored `google-services.json` from the same file. Added
+      `secrets.example.json` and fail-closed guards. Rotate the old values:
+      they are still in git history and in already-shipped builds.
+- [ ] Client-supplied Giphy/Cloudinary/Firebase values are still extractable
+      from the app bundle, and the Cloudinary preset is unsigned. Move uploads
+      to a signed Cloud Function and/or proxy Giphy through a callable so the
+      real credentials never reach the client.
+- [ ] Android release is signed with the debug key, uses the placeholder
+      `applicationId = "com.example.whispr"`, and has minify/shrink disabled
+      (`android/app/build.gradle.kts:33-46`). Configure a release keystore, a
+      real application id, and R8/resource shrinking before shipping.
+- [ ] iOS is not buildable for release: there is no `GoogleService-Info.plist`,
+      no `Runner.entitlements`, and no `Podfile`. `ios/Runner/Info.plist` is
+      missing `NSCameraUsageDescription`,
+      `NSPhotoLibraryUsageDescription`, `NSMicrophoneUsageDescription`,
+      `UIBackgroundModes` (`remote-notification`), and `aps-environment`.
+      Camera/video picking and push will fail or crash on iOS.
+- [ ] `fastlane/Fastfile:25` provisions `com.yourcompany.whispr`, which does
+      not match the actual bundle id `com.example.whispr`.
+- [ ] Share links use `https://undertone.app/post/...` (post_card.dart,
+      post_detail_screen.dart) but there is no Android App Links
+      `intent-filter` or iOS Associated Domains setup, so shared links do not
+      open the app.
+- [ ] No Firebase App Check and no server-side rate limiting in front of
+      Firestore/Functions; counters are writable directly by clients. Add App
+      Check and move counter mutations behind callables/triggers.
+
+## P1 — Broken core features
+
+- [ ] FCM token field mismatch: the client writes `fcmTokens` (array) in
+      `NotificationService.saveFcmToken`, the rules only allow `fcmToken`
+      (singular), and Cloud Functions read `fcmTokens`. Pick one field and
+      update client, rules, and functions together.
+- [ ] `PushNotificationService.clearTokenForUser` is never called on sign-out
+      or account deletion, so the old account keeps receiving pushes on that
+      device. Wire it into sign-out/delete and remove the old uid on account
+      switch.
+- [ ] `notificationsProvider` captures `FirebaseAuth.instance.currentUser`
+      once when created; after an account switch it keeps streaming the old
+      uid. Watch `authStateChanges()` and resubscribe.
+- [ ] The notifications screen cannot read, mark read, or delete because the
+      rules have no `notifications` block (see P0).
+- [ ] `CreatePostScreen.initState` hard-codes `_communityName = 'Confessions'`
+      even when `initialCommunityId` is another community
+      (create_post_screen.dart:47-48), so posts can be stored with the wrong
+      community name. Resolve the name from the selected community.
+- [ ] The create-post community picker only reads
+      `AppConstants.defaultCommunities`; custom Firestore communities cannot
+      be selected from the composer.
+- [ ] Premium post limit is not implemented: `_maxLen` is always 500
+      (create_post_screen.dart:51) while
+      `AppConstants.maxPostLengthPremium = 1000` and the premium sheet
+      advertises 1,000 characters.
+- [ ] Hashtag search is dead: `WPost.toFirestore` never writes a `hashtags`
+      field, `SearchService.searchByHashtag` is never called, and
+      `searchResultsProvider` only does an in-memory substring match over the
+      latest 100 posts. `initialHashtag` is also sent as a plain query.
+- [ ] `feedStreamProvider` does not enrich `myReaction`
+      (feed_provider.dart:29-31; `PostService._enrichPosts` is only used by the
+      fetch* methods), so already-liked posts render as unliked in the feed.
+- [ ] `PostCard` and `SparksCard` never initialize `_isLiked` from
+      `post.myReaction` (post_card.dart:29-44, sparks_card.dart:44-53), so
+      like state is wrong after restart and the first tap can double-count.
+- [ ] `reactToPost` does a query-then-batch without a transaction and creates
+      reaction documents with random ids (post_service.dart:299-336). Rapid
+      taps/races can create duplicate reactions and drift `reactions` counts.
+- [ ] `likePost` and `likeComment` read then write non-atomically
+      (post_service.dart:408-457); counters can drift or go negative. Use
+      transactions and clamp at zero.
+- [ ] `WPost.createdAt` is `DateTime.now()` and `WUser.joinedAt` is client
+      time (post_service.dart:281, auth_service.dart:49). Use
+      `FieldValue.serverTimestamp()` so trend ordering and "time ago" are not
+      affected by device clocks.
+- [ ] Account deletion is broken end-to-end: the profile writes
+      `deleted`/`deletedAt` client-side, the rules deny it, so the GDPR
+      function never runs. Rework deletion into a callable/admin flow and
+      wait for it to finish before creating the replacement identity.
+- [ ] `CreatePostScreen` and `PostDetailScreen` call
+      `signInAnonymously()` on every submit (create_post_screen.dart:247,
+      post_detail_screen.dart:113). Reuse the current user and only create an
+      identity when signed out.
+- [ ] `currentUserProvider` maps a missing Firestore user document to `null`
+      (auth_service.dart:21-26), leaving the app stuck as signed out. Recreate
+      the user document when auth exists but the doc is missing.
+
+## P2 — Cloud Functions correctness
+
+- [ ] `moderatePost` uses naive substring matching on `["spam", "hate",
+      "abuse"]` (functions/index.js:58-74), causing false positives, and it
+      does not use the Perspective/AI moderation the README advertises. It
+      also writes `moderation_queue` entries with no dedup.
+- [ ] `processReport` never deduplicates reports, never applies a strike, and
+      `applyStrike` is never called anywhere (functions/index.js:137-179).
+      The advertised 3-strike system is dead code; the hide threshold is
+      hard-coded at 5.
+- [ ] `notifyFollowersOnNewPost` depends on `authorData.followers`,
+      `displayName`, and `username` (functions/index.js:87-93), but there is
+      no follow feature and `WUser` has none of those fields. Dead code and
+      wasted reads.
+- [ ] `notifyOnComment` and `notifyOnReaction` create one notification per
+      event with no aggregation/dedup; reaction toggles and edit bursts can
+      spam the author.
+- [ ] `sendPushAndCleanup` assumes fewer than 500 tokens
+      (functions/index.js:9-40). Chunk `sendEachForMulticast` batches and
+      handle mixed failures.
+- [ ] `onUserDeleted` does not remove nested comment likes, reports
+      referencing the user, or uploaded media; add complete cascade cleanup.
+- [ ] `functions/.eslintrc.js` sets `ecmaVersion: 2018`, but `index.js` uses
+      `||=` (ES2021) and optional chaining (ES2020), and the Google config
+      conflicts with the function-expression style. `firebase.json` runs
+      `npm run lint` before deploy, so functions deploys will fail. Fix the
+      ESLint config or the code.
+- [ ] No Cloud Functions tests despite the `firebase-functions-test`
+      dependency; add emulator tests for the triggers and callable.
+
+## P2 — App correctness and quality
+
+- [ ] Search fires a Firestore query on every keystroke over the latest 100
+      posts, with no debounce or pagination. Add debounce and move to an
+      indexed/server-side search (or at least write and query `hashtags`).
+- [ ] Feed pagination swallows all errors with `catch (_)`
+      (feed_provider.dart:103-105) and shows no retry/error state. Surface
+      failures and log them.
+- [ ] `FeedType.forYou` is identical to `newest` (feed_provider.dart:23-26).
+      Implement personalization or remove/rename the tab.
+- [ ] Firestore stream errors are shown as raw `Error: $err` in several
+      screens (e.g. community_detail_screen.dart:181-190). Add friendly,
+      retryable error states.
+- [ ] `NewPalette` is a mutable static synced inside `build`; modal sheets
+      and routes can flash the wrong theme. Make the palette theme-derived
+      (provider/`ThemeExtension`) instead of global mutable state.
+- [ ] About 78 `withOpacity` deprecations remain. Migrate to
+      `withValues(alpha: ...)` and clean up the analyzer output.
+- [ ] `print` is used in production paths (`post_service.dart`, other lib
+      files). Replace with `debugPrint`/a logger and strip debug logs.
+- [ ] `dart format --set-exit-if-changed` reports 9 unformatted files. Run
+      `dart format` and add a format check.
+- [ ] There are no CI workflows (`.github` absent). Add analyze, format,
+      test, and build jobs.
+- [ ] Test coverage is thin (19 tests, mostly unit). Add rules tests, service
+      tests, and widget tests for feed/post/community/notifications.
+- [ ] Search suggestions strip only the emoji with a fragile regex
+      (search_screen.dart:141-144); multi-word suggestions can produce the
+      wrong query. Normalize suggestions explicitly.
+
+## P3 — Tooling and repo hygiene
+
+- [ ] `test_sparks.py` has `print(driver.page_source)` at class-body scope
+      (line 55), which raises `NameError` during collection. It targets
+      `com.whispr.app` instead of `com.example.whispr`, and Appium/Selenium
+      are not declared anywhere. Remove it from the repo root or move it
+      under `e2e/` with a requirements file.
+- [ ] `conftest.py` only adds pytest options and has no documented runner or
+      dependency file. Keep it with the e2e suite or remove it.
+- [ ] `pubspec.yaml`: `http` is used (`post_service.dart`) but not declared;
+      `flutter_launcher_icons` belongs in `dev_dependencies`; many deps are
+      unused (dio, flutter_svg, lottie, shimmer, glassmorphism,
+      in_app_purchase, package_info_plus, permission_handler, url_launcher,
+      equatable, dartz, connectivity_plus, uuid, crypto, firebase_analytics,
+      firebase_storage, flutter_markdown, riverpod_annotation,
+      json_annotation, image_cropper). Remove or start using them.
+- [ ] `firestore.indexes.json` has no index for a future `hashtags +
+      createdAt` search or other composite queries; add indexes when the
+      search redesign lands.
+- [ ] README still says `git clone .../whispr.git`, `cd whispr`, "8
+      communities", etc. Update clone/run/deploy docs to Undertone while
+      keeping the internal package/project ids.
+- [ ] Default communities use fake seed `members` numbers
+      (`lib/app/constants.dart`); label them as sample counts or remove them
+      from the UI until live counts exist.
+- [ ] Add `.gitignore` entries for Python caches/venv, `.pytest_cache`,
+      `*.apk`/`*.aab`, coverage output, and `.env`.
+- [ ] Android manifest: add `default_notification_icon`/`color`,
+      `allowBackup="false"` + data-extraction rules, and document the
+      `whispr_default` notification channel id.
+- [ ] macOS/Windows/Linux names and ids are still `whispr` /
+      `com.example.whispr` (e.g. `macos/Runner/Configs/AppInfo.xcconfig`,
+      `linux/CMakeLists.txt`). Decide which desktop platforms are supported
+      and align display names (internal ids can stay).
+- [ ] Web `manifest.json` uses the default Flutter `#0175C2` background/theme
+      colors; align with the Undertone palette.

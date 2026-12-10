@@ -80,6 +80,7 @@ flutter:
       fonts:
         - asset: assets/fonts/NotoSans-Regular.ttf
   assets:
+    - secrets.json
     - assets/images/
     - assets/images/welcome2.riv
     - assets/images/search.riv

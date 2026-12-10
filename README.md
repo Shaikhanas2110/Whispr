@@ -191,6 +191,72 @@ ADMOB_APP_ID_IOS=ca-app-pub-xxx~xxx
 PERSPECTIVE_API_KEY=your-perspective-api-key
 ```
 
+### Client Configuration
+
+Every client-side credential and Firebase option lives in a single
+**gitignored** file at the repository root. Create it from the example:
+
+```bash
+cp secrets.example.json secrets.json
+```
+
+```json
+{
+  "GIPHY_API_KEY": "your-giphy-api-key",
+  "CLOUDINARY_CLOUD_NAME": "your-cloudinary-cloud-name",
+  "CLOUDINARY_UPLOAD_PRESET": "your-unsigned-upload-preset",
+  "FIREBASE": {
+    "PROJECT_ID": "your-firebase-project-id",
+    "MESSAGING_SENDER_ID": "your-firebase-messaging-sender-id",
+    "STORAGE_BUCKET": "your-firebase-storage-bucket",
+    "ANDROID": {
+      "API_KEY": "your-android-firebase-api-key",
+      "APP_ID": "your-android-firebase-app-id"
+    },
+    "IOS": {
+      "API_KEY": "your-ios-firebase-api-key",
+      "APP_ID": "your-ios-firebase-app-id",
+      "BUNDLE_ID": "com.example.whispr"
+    },
+    "MACOS": {
+      "API_KEY": "your-macos-firebase-api-key",
+      "APP_ID": "your-macos-firebase-app-id",
+      "BUNDLE_ID": "com.example.whispr"
+    },
+    "WEB": {
+      "API_KEY": "your-web-firebase-api-key",
+      "APP_ID": "your-web-firebase-app-id",
+      "AUTH_DOMAIN": "your-project-id.firebaseapp.com",
+      "MEASUREMENT_ID": "your-web-measurement-id"
+    },
+    "WINDOWS": {
+      "API_KEY": "your-windows-firebase-api-key",
+      "APP_ID": "your-windows-firebase-app-id",
+      "AUTH_DOMAIN": "your-project-id.firebaseapp.com",
+      "MEASUREMENT_ID": "your-windows-measurement-id"
+    }
+  }
+}
+```
+
+The app bundles and loads this file during start-up, and the Android build
+generates `android/app/google-services.json` from it. No `--dart-define` flags
+are needed for normal runs:
+
+```bash
+flutter run
+flutter build apk
+```
+
+If the file is missing, GIF search shows a "not configured" message,
+image/video uploads fail with a clear error, and Firebase is left
+uninitialized instead of sending an empty credential.
+
+> `secrets.json` is bundled into the app, so treat these values as client
+> identifiers rather than true secrets. Rotate them if they leak, and keep real
+> server secrets (Cloudinary API secret, moderation keys) in Cloud Functions.
+> Never commit `secrets.json` or the generated `google-services.json`.
+
 ### AdMob Target Configurations
 
 #### Android

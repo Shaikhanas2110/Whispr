@@ -1,0 +1,887 @@
+diff --git a/.gitignore b/.gitignore
+index 3820a95..b9e862f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,3 +1,10 @@
++# Local app secrets (single source of truth)
++/secrets.json
++/android/app/google-services.json
++/.env
++/.env.local
++/functions/.env
++
+ # Miscellaneous
+ *.class
+ *.log
+diff --git a/README.md b/README.md
+index 5021ce7..9a10c70 100644
+--- a/README.md
++++ b/README.md
+@@ -191,6 +191,72 @@ ADMOB_APP_ID_IOS=ca-app-pub-xxx~xxx
+ PERSPECTIVE_API_KEY=your-perspective-api-key
+ ```
+ 
++### Client Configuration
++
++Every client-side credential and Firebase option lives in a single
++**gitignored** file at the repository root. Create it from the example:
++
++```bash
++cp secrets.example.json secrets.json
++```
++
++```json
++{
++  "GIPHY_API_KEY": "your-giphy-api-key",
++  "CLOUDINARY_CLOUD_NAME": "your-cloudinary-cloud-name",
++  "CLOUDINARY_UPLOAD_PRESET": "your-unsigned-upload-preset",
++  "FIREBASE": {
++    "PROJECT_ID": "your-firebase-project-id",
++    "MESSAGING_SENDER_ID": "your-firebase-messaging-sender-id",
++    "STORAGE_BUCKET": "your-firebase-storage-bucket",
++    "ANDROID": {
++      "API_KEY": "your-android-firebase-api-key",
++      "APP_ID": "your-android-firebase-app-id"
++    },
++    "IOS": {
++      "API_KEY": "your-ios-firebase-api-key",
++      "APP_ID": "your-ios-firebase-app-id",
++      "BUNDLE_ID": "com.example.whispr"
++    },
++    "MACOS": {
++      "API_KEY": "your-macos-firebase-api-key",
++      "APP_ID": "your-macos-firebase-app-id",
++      "BUNDLE_ID": "com.example.whispr"
++    },
++    "WEB": {
++      "API_KEY": "your-web-firebase-api-key",
++      "APP_ID": "your-web-firebase-app-id",
++      "AUTH_DOMAIN": "your-project-id.firebaseapp.com",
++      "MEASUREMENT_ID": "your-web-measurement-id"
++    },
++    "WINDOWS": {
++      "API_KEY": "your-windows-firebase-api-key",
++      "APP_ID": "your-windows-firebase-app-id",
++      "AUTH_DOMAIN": "your-project-id.firebaseapp.com",
++      "MEASUREMENT_ID": "your-windows-measurement-id"
++    }
++  }
++}
++```
++
++The app bundles and loads this file during start-up, and the Android build
++generates `android/app/google-services.json` from it. No `--dart-define` flags
++are needed for normal runs:
++
++```bash
++flutter run
++flutter build apk
++```
++
++If the file is missing, GIF search shows a "not configured" message,
++image/video uploads fail with a clear error, and Firebase is left
++uninitialized instead of sending an empty credential.
++
++> `secrets.json` is bundled into the app, so treat these values as client
++> identifiers rather than true secrets. Rotate them if they leak, and keep real
++> server secrets (Cloudinary API secret, moderation keys) in Cloud Functions.
++> Never commit `secrets.json` or the generated `google-services.json`.
++
+ ### AdMob Target Configurations
+ 
+ #### Android
+diff --git a/TODO.txt b/TODO.txt
+index fcf291b..cf0dd6a 100644
+--- a/TODO.txt
++++ b/TODO.txt
+@@ -1,3 +1,262 @@
++# Undertone repo audit — issues to fix
++# Nothing here has been fixed yet; only this file was changed.
++# Priority: P0 = security/data loss/blocking, P1 = broken core feature,
++#           P2 = correctness/quality, P3 = tooling/polish.
++
++## Completed earlier
+ - [x] creating community shows 'no glyph' image as default
+ - [x] deleting all data as user and then going to account shows 'not signed in' instead of automatically creating anonymous user
+-- [x] the app name in recent apps shows as whispr not undertone
+\ No newline at end of file
++- [x] the app name in recent apps shows as whispr not undertone
++
++## P0 — Firestore rules vs. actual client writes
++The deployed rules may differ, but the repo rules currently deny many writes
++the app performs. Every item below either breaks a feature or silently fails.
++
++- [ ] `users` update only allows `pseudonym`, `avatarColorIndex`, `fcmToken`,
++      `joinedCommunities` (firestore.rules:34-38). This denies the `postCount`
++      increment in `PostService.createPost` and the `deleted`/`deletedAt`
++      update in the profile delete flow. Align rules with every client write or
++      move these writes to Cloud Functions.
++- [ ] `posts` update only allows the author, within 15 minutes, and only
++      `content`/`status` (firestore.rules:49-52). This denies `reactions.*`,
++      `likeCount`, `commentCount`, and `trendScore` updates done by
++      `reactToPost`, `likePost`, `addComment`, and the `updateTrendScore`
++      function (function uses admin, but client writes still fail). Make
++      counters server-authoritative and update the rules accordingly.
++- [ ] `comments` update only allows `content` within 15 minutes
++      (firestore.rules:62-64), so `likeComment`'s `likeCount` update is denied.
++      The `comments/{id}/likes/{uid}` subcollection has no rule at all, so
++      comment likes always fail.
++- [ ] `communities` is `allow write: if false` (firestore.rules:79-82), but
++      `CommunityService.saveCustomCommunity`, `joinCommunity`, and
++      `leaveCommunity` write to it. Community creation/join/leave is broken;
++      join/leave also increments `memberCount` in the same batch, so one
++      denied write fails the whole batch.
++- [ ] The `notifications` collection has no `match` block at all, so
++      `streamForUser`, `markRead`, `markAllRead`, `deleteNotification`, and
++      `deleteAll` are denied. Add per-user read/update/delete rules.
++- [ ] `users` read is `if isAuth()` (firestore.rules:32), so any signed-in
++      user can read every user document, including `fcmTokens`, `isMuted`,
++      and `isBanned`. Restrict to owner/admin or split public profile data
++      into a separate collection.
++- [ ] `posts` read is `resource.data.status == 'active' || isAuth()`
++      (firestore.rules:44), so any signed-in user can read `removed` and
++      `under_review` posts. Confirm this is intended; otherwise limit to
++      authors/moderators.
++- [ ] `reactions` create only checks `userId == auth.uid`
++      (firestore.rules:69-76); it does not validate `postId` or
++      `reactionType`. Any auth user can write arbitrary reaction documents.
++- [ ] `reports` create has no rate limit or dedup, and `processReport` hides a
++      post after 5 reports. Any user can mass-report to censor a post. Add
++      per-user/post dedup and server-side thresholds.
++- [ ] There are no Firestore rules unit tests. Add `@firebase/rules-unit-testing`
++      tests covering every collection and the delete/moderation paths.
++
++## P0 — Security and data loss (app + functions)
++
++- [x] `applyStrike` callable had no admin/authorization check
++      (functions/index.js). Any signed-in user could increment any user's
++      strikes, mute them, or ban them. Fixed: requires an `admin: true`
++      custom claim, validates `userId`, and increments the strike counter in
++      a transaction. Grant the claim with
++      `admin.auth().setCustomUserClaims(uid, {admin: true})`.
++- [ ] `updateTrendScore` is an `onUpdate` trigger that writes `trendScore` to
++      the same post (functions/index.js:43-55). That write re-triggers the
++      function, causing an infinite write loop and runaway billing. Skip
++      updates that only change `trendScore`, or compute scores in a scheduled
++      job.
++- [ ] `onUserDeleted` only runs on a `users` document update with `deleted`
++      set (functions/index.js:287-345), but the client cannot write `deleted`
++      under the rules, so the GDPR function never runs. It is also
++      non-atomic, can exceed the 500-write batch limit, and does not delete
++      storage/Cloudinary media, comment likes, or reports. Move to an Auth
++      `onDelete` trigger with batched/recursive deletion.
++- [x] The Giphy API key, Cloudinary cloud name + unsigned upload preset, and
++      Firebase API keys were hard-coded in the client
++      (`lib/app/constants.dart`, `lib/firebase_options.dart`,
++      `create_post_screen.dart`, `post_detail_screen.dart`,
++      `post_service.dart`, `android/app/google-services.json`). Fixed: all
++      values now live in one gitignored `secrets.json` at the repository root,
++      loaded at start-up through `lib/app/env.dart`; Firebase options are built
++      from it in `lib/firebase_options.dart`, and Android generates its
++      gitignored `google-services.json` from the same file. Added
++      `secrets.example.json` and fail-closed guards. Rotate the old values:
++      they are still in git history and in already-shipped builds.
++- [ ] Client-supplied Giphy/Cloudinary/Firebase values are still extractable
++      from the app bundle, and the Cloudinary preset is unsigned. Move uploads
++      to a signed Cloud Function and/or proxy Giphy through a callable so the
++      real credentials never reach the client.
++- [ ] Android release is signed with the debug key, uses the placeholder
++      `applicationId = "com.example.whispr"`, and has minify/shrink disabled
++      (`android/app/build.gradle.kts:33-46`). Configure a release keystore, a
++      real application id, and R8/resource shrinking before shipping.
++- [ ] iOS is not buildable for release: there is no `GoogleService-Info.plist`,
++      no `Runner.entitlements`, and no `Podfile`. `ios/Runner/Info.plist` is
++      missing `NSCameraUsageDescription`,
++      `NSPhotoLibraryUsageDescription`, `NSMicrophoneUsageDescription`,
++      `UIBackgroundModes` (`remote-notification`), and `aps-environment`.
++      Camera/video picking and push will fail or crash on iOS.
++- [ ] `fastlane/Fastfile:25` provisions `com.yourcompany.whispr`, which does
++      not match the actual bundle id `com.example.whispr`.
++- [ ] Share links use `https://undertone.app/post/...` (post_card.dart,
++      post_detail_screen.dart) but there is no Android App Links
++      `intent-filter` or iOS Associated Domains setup, so shared links do not
++      open the app.
++- [ ] No Firebase App Check and no server-side rate limiting in front of
++      Firestore/Functions; counters are writable directly by clients. Add App
++      Check and move counter mutations behind callables/triggers.
++
++## P1 — Broken core features
++
++- [ ] FCM token field mismatch: the client writes `fcmTokens` (array) in
++      `NotificationService.saveFcmToken`, the rules only allow `fcmToken`
++      (singular), and Cloud Functions read `fcmTokens`. Pick one field and
++      update client, rules, and functions together.
++- [ ] `PushNotificationService.clearTokenForUser` is never called on sign-out
++      or account deletion, so the old account keeps receiving pushes on that
++      device. Wire it into sign-out/delete and remove the old uid on account
++      switch.
++- [ ] `notificationsProvider` captures `FirebaseAuth.instance.currentUser`
++      once when created; after an account switch it keeps streaming the old
++      uid. Watch `authStateChanges()` and resubscribe.
++- [ ] The notifications screen cannot read, mark read, or delete because the
++      rules have no `notifications` block (see P0).
++- [ ] `CreatePostScreen.initState` hard-codes `_communityName = 'Confessions'`
++      even when `initialCommunityId` is another community
++      (create_post_screen.dart:47-48), so posts can be stored with the wrong
++      community name. Resolve the name from the selected community.
++- [ ] The create-post community picker only reads
++      `AppConstants.defaultCommunities`; custom Firestore communities cannot
++      be selected from the composer.
++- [ ] Premium post limit is not implemented: `_maxLen` is always 500
++      (create_post_screen.dart:51) while
++      `AppConstants.maxPostLengthPremium = 1000` and the premium sheet
++      advertises 1,000 characters.
++- [ ] Hashtag search is dead: `WPost.toFirestore` never writes a `hashtags`
++      field, `SearchService.searchByHashtag` is never called, and
++      `searchResultsProvider` only does an in-memory substring match over the
++      latest 100 posts. `initialHashtag` is also sent as a plain query.
++- [ ] `feedStreamProvider` does not enrich `myReaction`
++      (feed_provider.dart:29-31; `PostService._enrichPosts` is only used by the
++      fetch* methods), so already-liked posts render as unliked in the feed.
++- [ ] `PostCard` and `SparksCard` never initialize `_isLiked` from
++      `post.myReaction` (post_card.dart:29-44, sparks_card.dart:44-53), so
++      like state is wrong after restart and the first tap can double-count.
++- [ ] `reactToPost` does a query-then-batch without a transaction and creates
++      reaction documents with random ids (post_service.dart:299-336). Rapid
++      taps/races can create duplicate reactions and drift `reactions` counts.
++- [ ] `likePost` and `likeComment` read then write non-atomically
++      (post_service.dart:408-457); counters can drift or go negative. Use
++      transactions and clamp at zero.
++- [ ] `WPost.createdAt` is `DateTime.now()` and `WUser.joinedAt` is client
++      time (post_service.dart:281, auth_service.dart:49). Use
++      `FieldValue.serverTimestamp()` so trend ordering and "time ago" are not
++      affected by device clocks.
++- [ ] Account deletion is broken end-to-end: the profile writes
++      `deleted`/`deletedAt` client-side, the rules deny it, so the GDPR
++      function never runs. Rework deletion into a callable/admin flow and
++      wait for it to finish before creating the replacement identity.
++- [ ] `CreatePostScreen` and `PostDetailScreen` call
++      `signInAnonymously()` on every submit (create_post_screen.dart:247,
++      post_detail_screen.dart:113). Reuse the current user and only create an
++      identity when signed out.
++- [ ] `currentUserProvider` maps a missing Firestore user document to `null`
++      (auth_service.dart:21-26), leaving the app stuck as signed out. Recreate
++      the user document when auth exists but the doc is missing.
++
++## P2 — Cloud Functions correctness
++
++- [ ] `moderatePost` uses naive substring matching on `["spam", "hate",
++      "abuse"]` (functions/index.js:58-74), causing false positives, and it
++      does not use the Perspective/AI moderation the README advertises. It
++      also writes `moderation_queue` entries with no dedup.
++- [ ] `processReport` never deduplicates reports, never applies a strike, and
++      `applyStrike` is never called anywhere (functions/index.js:137-179).
++      The advertised 3-strike system is dead code; the hide threshold is
++      hard-coded at 5.
++- [ ] `notifyFollowersOnNewPost` depends on `authorData.followers`,
++      `displayName`, and `username` (functions/index.js:87-93), but there is
++      no follow feature and `WUser` has none of those fields. Dead code and
++      wasted reads.
++- [ ] `notifyOnComment` and `notifyOnReaction` create one notification per
++      event with no aggregation/dedup; reaction toggles and edit bursts can
++      spam the author.
++- [ ] `sendPushAndCleanup` assumes fewer than 500 tokens
++      (functions/index.js:9-40). Chunk `sendEachForMulticast` batches and
++      handle mixed failures.
++- [ ] `onUserDeleted` does not remove nested comment likes, reports
++      referencing the user, or uploaded media; add complete cascade cleanup.
++- [ ] `functions/.eslintrc.js` sets `ecmaVersion: 2018`, but `index.js` uses
++      `||=` (ES2021) and optional chaining (ES2020), and the Google config
++      conflicts with the function-expression style. `firebase.json` runs
++      `npm run lint` before deploy, so functions deploys will fail. Fix the
++      ESLint config or the code.
++- [ ] No Cloud Functions tests despite the `firebase-functions-test`
++      dependency; add emulator tests for the triggers and callable.
++
++## P2 — App correctness and quality
++
++- [ ] Search fires a Firestore query on every keystroke over the latest 100
++      posts, with no debounce or pagination. Add debounce and move to an
++      indexed/server-side search (or at least write and query `hashtags`).
++- [ ] Feed pagination swallows all errors with `catch (_)`
++      (feed_provider.dart:103-105) and shows no retry/error state. Surface
++      failures and log them.
++- [ ] `FeedType.forYou` is identical to `newest` (feed_provider.dart:23-26).
++      Implement personalization or remove/rename the tab.
++- [ ] Firestore stream errors are shown as raw `Error: $err` in several
++      screens (e.g. community_detail_screen.dart:181-190). Add friendly,
++      retryable error states.
++- [ ] `NewPalette` is a mutable static synced inside `build`; modal sheets
++      and routes can flash the wrong theme. Make the palette theme-derived
++      (provider/`ThemeExtension`) instead of global mutable state.
++- [ ] About 78 `withOpacity` deprecations remain. Migrate to
++      `withValues(alpha: ...)` and clean up the analyzer output.
++- [ ] `print` is used in production paths (`post_service.dart`, other lib
++      files). Replace with `debugPrint`/a logger and strip debug logs.
++- [ ] `dart format --set-exit-if-changed` reports 9 unformatted files. Run
++      `dart format` and add a format check.
++- [ ] There are no CI workflows (`.github` absent). Add analyze, format,
++      test, and build jobs.
++- [ ] Test coverage is thin (19 tests, mostly unit). Add rules tests, service
++      tests, and widget tests for feed/post/community/notifications.
++- [ ] Search suggestions strip only the emoji with a fragile regex
++      (search_screen.dart:141-144); multi-word suggestions can produce the
++      wrong query. Normalize suggestions explicitly.
++
++## P3 — Tooling and repo hygiene
++
++- [ ] `test_sparks.py` has `print(driver.page_source)` at class-body scope
++      (line 55), which raises `NameError` during collection. It targets
++      `com.whispr.app` instead of `com.example.whispr`, and Appium/Selenium
++      are not declared anywhere. Remove it from the repo root or move it
++      under `e2e/` with a requirements file.
++- [ ] `conftest.py` only adds pytest options and has no documented runner or
++      dependency file. Keep it with the e2e suite or remove it.
++- [ ] `pubspec.yaml`: `http` is used (`post_service.dart`) but not declared;
++      `flutter_launcher_icons` belongs in `dev_dependencies`; many deps are
++      unused (dio, flutter_svg, lottie, shimmer, glassmorphism,
++      in_app_purchase, package_info_plus, permission_handler, url_launcher,
++      equatable, dartz, connectivity_plus, uuid, crypto, firebase_analytics,
++      firebase_storage, flutter_markdown, riverpod_annotation,
++      json_annotation, image_cropper). Remove or start using them.
++- [ ] `firestore.indexes.json` has no index for a future `hashtags +
++      createdAt` search or other composite queries; add indexes when the
++      search redesign lands.
++- [ ] README still says `git clone .../whispr.git`, `cd whispr`, "8
++      communities", etc. Update clone/run/deploy docs to Undertone while
++      keeping the internal package/project ids.
++- [ ] Default communities use fake seed `members` numbers
++      (`lib/app/constants.dart`); label them as sample counts or remove them
++      from the UI until live counts exist.
++- [ ] Add `.gitignore` entries for Python caches/venv, `.pytest_cache`,
++      `*.apk`/`*.aab`, coverage output, and `.env`.
++- [ ] Android manifest: add `default_notification_icon`/`color`,
++      `allowBackup="false"` + data-extraction rules, and document the
++      `whispr_default` notification channel id.
++- [ ] macOS/Windows/Linux names and ids are still `whispr` /
++      `com.example.whispr` (e.g. `macos/Runner/Configs/AppInfo.xcconfig`,
++      `linux/CMakeLists.txt`). Decide which desktop platforms are supported
++      and align display names (internal ids can stay).
++- [ ] Web `manifest.json` uses the default Flutter `#0175C2` background/theme
++      colors; align with the Undertone palette.
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 3ca5fea..dcff155 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -1,3 +1,6 @@
++import groovy.json.JsonOutput
++import groovy.json.JsonSlurper
++
+ plugins {
+     id("com.android.application")
+     // START: FlutterFire Configuration
+@@ -9,6 +12,99 @@ plugins {
+     id("dev.flutter.flutter-gradle-plugin")
+ }
+ 
++// `google-services.json` is generated from the gitignored root secrets.json so
++// the real Firebase credentials are kept in one place. The generated file is
++// gitignored as well.
++val appId = "com.example.whispr"
++val repoRoot = rootProject.projectDir.parentFile
++val secretsFile = repoRoot.resolve("secrets.json")
++val googleServicesFile = layout.projectDirectory.file("google-services.json").asFile
++
++val generateGoogleServices by tasks.registering {
++    description = "Generates google-services.json from the repository-root secrets.json."
++    group = "build"
++    inputs.file(secretsFile).optional()
++    outputs.file(googleServicesFile)
++
++    doLast {
++        if (!secretsFile.isFile) {
++            throw GradleException(
++                "Missing ${secretsFile.path}. Copy secrets.example.json to " +
++                    "secrets.json and fill in the FIREBASE object.",
++            )
++        }
++
++        val parsed = JsonSlurper().parse(secretsFile) as? Map<*, *>
++            ?: throw GradleException("${secretsFile.path} must contain a JSON object.")
++        val firebase = parsed["FIREBASE"] as? Map<*, *>
++            ?: throw GradleException("${secretsFile.path} is missing the FIREBASE object.")
++        val android = firebase["ANDROID"] as? Map<*, *>
++            ?: throw GradleException("${secretsFile.path} is missing FIREBASE.ANDROID.")
++
++        fun requiredString(values: Map<*, *>, key: String, path: String): String {
++            val value = values[key] as? String
++            if (value.isNullOrBlank()) {
++                throw GradleException("${secretsFile.path} is missing $path.")
++            }
++            return value
++        }
++
++        val projectInfo = linkedMapOf<String, Any?>(
++            "project_number" to requiredString(
++                firebase,
++                "MESSAGING_SENDER_ID",
++                "FIREBASE.MESSAGING_SENDER_ID",
++            ),
++            "project_id" to requiredString(firebase, "PROJECT_ID", "FIREBASE.PROJECT_ID"),
++            "storage_bucket" to requiredString(
++                firebase,
++                "STORAGE_BUCKET",
++                "FIREBASE.STORAGE_BUCKET",
++            ),
++        )
++        val client = linkedMapOf<String, Any?>(
++            "client_info" to linkedMapOf<String, Any?>(
++                "mobilesdk_app_id" to requiredString(
++                    android,
++                    "APP_ID",
++                    "FIREBASE.ANDROID.APP_ID",
++                ),
++                "android_client_info" to linkedMapOf<String, Any?>(
++                    "package_name" to appId,
++                ),
++            ),
++            "oauth_client" to emptyList<Any?>(),
++            "api_key" to listOf(
++                linkedMapOf<String, Any?>(
++                    "current_key" to requiredString(
++                        android,
++                        "API_KEY",
++                        "FIREBASE.ANDROID.API_KEY",
++                    ),
++                ),
++            ),
++            "services" to linkedMapOf<String, Any?>(
++                "appinvite_service" to linkedMapOf<String, Any?>(
++                    "other_platform_oauth_client" to emptyList<Any?>(),
++                ),
++            ),
++        )
++        val payload = linkedMapOf<String, Any?>(
++            "project_info" to projectInfo,
++            "client" to listOf(client),
++            "configuration_version" to "1",
++        )
++
++        googleServicesFile.parentFile.mkdirs()
++        googleServicesFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(payload)))
++    }
++}
++
++tasks.matching { it.name.startsWith("process") && it.name.endsWith("GoogleServices") }
++    .configureEach {
++        dependsOn(generateGoogleServices)
++    }
++
+ android {
+     namespace = "com.example.whispr"
+     compileSdk = 37
+@@ -30,7 +126,7 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId = "com.example.whispr"
++        applicationId = appId
+         minSdk = flutter.minSdkVersion
+         targetSdk = flutter.targetSdkVersion
+         versionCode = flutter.versionCode
+diff --git a/functions/index.js b/functions/index.js
+index 6c219d0..4c787b2 100644
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -152,30 +152,57 @@ exports.processReport = functions.firestore
+   });
+ 
+ // ── Apply moderation strike ───────────────────────────────
++// This callable can mute or permanently ban an account, so it must only be
++// reachable by a moderator. Grant that with a custom claim:
++//   admin.auth().setCustomUserClaims(uid, {admin: true})
++// The strike counter is updated in a transaction so two moderators acting at
++// the same time cannot overwrite each other's increment.
+ exports.applyStrike = functions.https.onCall(async (data, context) => {
+-  if (!context.auth)
++  if (!context.auth) {
+     throw new functions.https.HttpsError(
+       "unauthenticated",
+       "Must be signed in",
+     );
+-  const { userId, reason } = data;
+-  const userRef = db.collection("users").doc(userId);
+-  const userDoc = await userRef.get();
+-  if (!userDoc.exists)
+-    throw new functions.https.HttpsError("not-found", "User not found");
+-  const currentStrikes = userDoc.data().strikeCount || 0;
+-  const newStrikes = currentStrikes + 1;
+-  const update = { strikeCount: newStrikes };
+-  if (newStrikes === 2) {
+-    update.isMuted = true;
+-    update.muteEndsAt = admin.firestore.Timestamp.fromDate(
+-      new Date(Date.now() + 60 * 60 * 1000),
++  }
++  if (context.auth.token.admin !== true) {
++    throw new functions.https.HttpsError(
++      "permission-denied",
++      "Only moderators can apply strikes",
++    );
++  }
++
++  const userId = data && data.userId;
++  if (typeof userId !== "string" || userId.length === 0) {
++    throw new functions.https.HttpsError(
++      "invalid-argument",
++      "userId is required",
+     );
+-  } else if (newStrikes >= 3) {
+-    update.isBanned = true;
+   }
+-  await userRef.update(update);
+-  return { strikes: newStrikes };
++
++  const userRef = db.collection("users").doc(userId);
++  const newStrikes = await db.runTransaction(async (transaction) => {
++    const userDoc = await transaction.get(userRef);
++    if (!userDoc.exists) {
++      throw new functions.https.HttpsError("not-found", "User not found");
++    }
++
++    const currentStrikes = userDoc.data().strikeCount || 0;
++    const nextStrikes = currentStrikes + 1;
++    const update = {strikeCount: nextStrikes};
++    if (nextStrikes === 2) {
++      update.isMuted = true;
++      update.muteEndsAt = admin.firestore.Timestamp.fromDate(
++        new Date(Date.now() + 60 * 60 * 1000),
++      );
++    } else if (nextStrikes >= 3) {
++      update.isBanned = true;
++    }
++
++    transaction.update(userRef, update);
++    return nextStrikes;
++  });
++
++  return {strikes: newStrikes};
+ });
+ 
+ // ── Auto-unmute scheduled job ─────────────────────────────
+diff --git a/lib/app/constants.dart b/lib/app/constants.dart
+index ea4c362..ac274a3 100644
+--- a/lib/app/constants.dart
++++ b/lib/app/constants.dart
+@@ -7,8 +7,6 @@ class AppConstants {
+   static const String reportsCollection = 'reports';
+   static const String reactionsCollection = 'reactions';
+ 
+-  static const giphyApiKey = '[redacted-giphy-apikey]';
+-
+   // Post limits
+   static const int maxPostLength = 500;
+   static const int maxPostLengthPremium = 1000;
+diff --git a/lib/features/post/data/post_service.dart b/lib/features/post/data/post_service.dart
+index 9332b33..2ade950 100644
+--- a/lib/features/post/data/post_service.dart
++++ b/lib/features/post/data/post_service.dart
+@@ -8,6 +8,7 @@ import 'package:video_compress/video_compress.dart';
+ import '../domain/post_model.dart';
+ import '../../auth/domain/user_model.dart';
+ import '../../../app/constants.dart';
++import '../../../app/env.dart';
+ import 'dart:convert';
+ import 'package:http/http.dart' as http;
+ 
+@@ -123,12 +124,20 @@ class PostService {
+     Uint8List? webImage,
+     required String uid,
+   }) async {
++    if (!AppEnv.hasCloudinary) {
++      throw StateError(
++        'Image upload is not configured. Pass CLOUDINARY_CLOUD_NAME and '
++        'CLOUDINARY_UPLOAD_PRESET via --dart-define.',
++      );
++    }
+     try {
+-      final uri =
+-          Uri.parse("https://api.cloudinary.com/v1_1/[redacted]/image/upload");
++      final uri = Uri.parse(
++        'https://api.cloudinary.com/v1_1/'
++        '${AppEnv.cloudinaryCloudName}/image/upload',
++      );
+ 
+       var request = http.MultipartRequest("POST", uri);
+-      request.fields['upload_preset'] = '[redacted]';
++      request.fields['upload_preset'] = AppEnv.cloudinaryUploadPreset;
+ 
+       if (file != null) {
+         request.files.add(await http.MultipartFile.fromPath('file', file.path));
+@@ -160,6 +169,12 @@ class PostService {
+     required String uid,
+     void Function(double progress)? onProgress,
+   }) async {
++    if (!AppEnv.hasCloudinary) {
++      throw StateError(
++        'Video upload is not configured. Pass CLOUDINARY_CLOUD_NAME and '
++        'CLOUDINARY_UPLOAD_PRESET via --dart-define.',
++      );
++    }
+     File? uploadFile = file;
+     try {
+       // Compress local video files before upload (mobile/desktop only —
+@@ -188,11 +203,13 @@ class PostService {
+         }
+       }
+ 
+-      final uri =
+-          Uri.parse("https://api.cloudinary.com/v1_1/[redacted]/video/upload");
++      final uri = Uri.parse(
++        'https://api.cloudinary.com/v1_1/'
++        '${AppEnv.cloudinaryCloudName}/video/upload',
++      );
+ 
+       var request = http.MultipartRequest("POST", uri);
+-      request.fields['upload_preset'] = '[redacted]';
++      request.fields['upload_preset'] = AppEnv.cloudinaryUploadPreset;
+ 
+       if (uploadFile != null) {
+         request.files
+diff --git a/lib/features/post/presentation/create_post_screen.dart b/lib/features/post/presentation/create_post_screen.dart
+index 90d4be2..3b20780 100644
+--- a/lib/features/post/presentation/create_post_screen.dart
++++ b/lib/features/post/presentation/create_post_screen.dart
+@@ -15,6 +15,7 @@ import '../../post/data/moderation_service.dart';
+ import '../../auth/data/auth_service.dart';
+ import '../../../shared/widgets/w_avatar.dart';
+ import '../../../shared/widgets/w_gif_image.dart';
++import '../../../app/env.dart';
+ import 'package:whispr/app/palette.dart';
+ 
+ class CreatePostScreen extends ConsumerStatefulWidget {
+@@ -151,9 +152,17 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
+   }
+ 
+   Future<void> _pickGif() async {
++    if (!AppEnv.hasGiphy) {
++      ScaffoldMessenger.of(context).showSnackBar(
++        const SnackBar(
++          content: Text('GIF search is not configured for this build.'),
++        ),
++      );
++      return;
++    }
+     final gif = await GiphyGet.getGif(
+       context: context,
+-      apiKey: '[redacted-giphy-apikey]',
++      apiKey: AppEnv.giphyApiKey,
+       lang: GiphyLanguage.english,
+       tabColor: NewPalette.primary,
+     );
+diff --git a/lib/features/post/presentation/post_detail_screen.dart b/lib/features/post/presentation/post_detail_screen.dart
+index 12ee632..7a240d9 100644
+--- a/lib/features/post/presentation/post_detail_screen.dart
++++ b/lib/features/post/presentation/post_detail_screen.dart
+@@ -13,6 +13,7 @@ import '../presentation/post_video_player.dart';
+ import '../../../shared/widgets/w_avatar.dart';
+ import '../../../shared/widgets/w_gif_image.dart';
+ import '../../../app/constants.dart';
++import '../../../app/env.dart';
+ import 'package:share_plus/share_plus.dart';
+ import 'package:whispr/app/palette.dart';
+ 
+@@ -49,9 +50,17 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
+   }
+ 
+   Future<void> _pickCommentGif() async {
++    if (!AppEnv.hasGiphy) {
++      ScaffoldMessenger.of(context).showSnackBar(
++        const SnackBar(
++          content: Text('GIF search is not configured for this build.'),
++        ),
++      );
++      return;
++    }
+     final gif = await GiphyGet.getGif(
+       context: context,
+-      apiKey: '[redacted-giphy-apikey]',
++      apiKey: AppEnv.giphyApiKey,
+       lang: GiphyLanguage.english,
+       tabColor: NewPalette.primary,
+     );
+diff --git a/lib/firebase_options.dart b/lib/firebase_options.dart
+index ffadb59..57aa6be 100644
+--- a/lib/firebase_options.dart
++++ b/lib/firebase_options.dart
+@@ -1,19 +1,16 @@
+-// File generated by FlutterFire CLI.
+-// ignore_for_file: type=lint
++// Firebase configuration loaded from the gitignored root `secrets.json` file.
++// Do not hard-code credentials here. Copy `secrets.example.json` to
++// `secrets.json` and fill in the FIREBASE object.
+ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+ import 'package:flutter/foundation.dart'
+     show defaultTargetPlatform, kIsWeb, TargetPlatform;
+ 
+-/// Default [FirebaseOptions] for use with your Firebase apps.
++import 'app/env.dart';
++
++/// Default [FirebaseOptions] for use with this app.
+ ///
+-/// Example:
+-/// ```dart
+-/// import 'firebase_options.dart';
+-/// // ...
+-/// await Firebase.initializeApp(
+-///   options: DefaultFirebaseOptions.currentPlatform,
+-/// );
+-/// ```
++/// Values are read from [AppEnv], which is populated from `secrets.json` during
++/// start-up in `main()`.
+ class DefaultFirebaseOptions {
+   static FirebaseOptions get currentPlatform {
+     if (kIsWeb) {
+@@ -40,50 +37,61 @@ class DefaultFirebaseOptions {
+     }
+   }
+ 
+-  static const FirebaseOptions web = FirebaseOptions(
+-    apiKey: '[redacted]',
+-    appId: '1:[redacted]:web:7050a22abbf53f67322d02',
+-    messagingSenderId: '[redacted]',
+-    projectId: '[redacted]',
+-    authDomain: '[redacted].firebaseapp.com',
+-    storageBucket: '[redacted].firebasestorage.app',
+-    measurementId: 'G-S77LDDTQFX',
+-  );
++  static FirebaseOptions get web => _options('WEB', web: true);
++
++  static FirebaseOptions get android => _options('ANDROID');
++
++  static FirebaseOptions get ios => _options('IOS');
+ 
+-  static const FirebaseOptions android = FirebaseOptions(
+-    apiKey: '[redacted]',
+-    appId: '1:[redacted]:android:[redacted]',
+-    messagingSenderId: '[redacted]',
+-    projectId: '[redacted]',
+-    storageBucket: '[redacted].firebasestorage.app',
+-  );
++  static FirebaseOptions get macos => _options('MACOS');
++
++  static FirebaseOptions get windows => _options('WINDOWS', web: true);
++
++  static FirebaseOptions _options(String platformKey, {bool web = false}) {
++    final firebase = AppEnv.firebaseConfig;
++    if (firebase == null) {
++      throw UnsupportedError(
++        'Firebase is not configured. Add a FIREBASE object to secrets.json '
++        '(see secrets.example.json).',
++      );
++    }
+ 
+-  static const FirebaseOptions ios = FirebaseOptions(
+-    apiKey: '[redacted]',
+-    appId: '1:[redacted]:ios:[redacted]',
+-    messagingSenderId: '[redacted]',
+-    projectId: '[redacted]',
+-    storageBucket: '[redacted].firebasestorage.app',
+-    iosBundleId: 'com.example.whispr',
+-  );
++    final platform = firebase[platformKey];
++    if (platform is! Map<String, dynamic>) {
++      throw UnsupportedError(
++        'Firebase is not configured for $platformKey. Add '
++        'FIREBASE.$platformKey to secrets.json.',
++      );
++    }
+ 
+-  static const FirebaseOptions macos = FirebaseOptions(
+-    apiKey: '[redacted]',
+-    appId: '1:[redacted]:ios:[redacted]',
+-    messagingSenderId: '[redacted]',
+-    projectId: '[redacted]',
+-    storageBucket: '[redacted].firebasestorage.app',
+-    iosBundleId: 'com.example.whispr',
+-  );
++    String required(Map<String, dynamic> values, String key, String path) {
++      final value = values[key];
++      if (value is! String || value.trim().isEmpty) {
++        throw UnsupportedError(
++          'Firebase is missing $path in secrets.json.',
++        );
++      }
++      return value.trim();
++    }
+ 
+-  static const FirebaseOptions windows = FirebaseOptions(
+-    apiKey: '[redacted]',
+-    appId: '1:[redacted]:web:c2c986ea891417c0322d02',
+-    messagingSenderId: '[redacted]',
+-    projectId: '[redacted]',
+-    authDomain: '[redacted].firebaseapp.com',
+-    storageBucket: '[redacted].firebasestorage.app',
+-    measurementId: 'G-B4JDNHR7QW',
+-  );
++    String? optional(Map<String, dynamic> values, String key) {
++      final value = values[key];
++      return value is String && value.trim().isNotEmpty ? value.trim() : null;
++    }
+ 
+-}
+\ No newline at end of file
++    return FirebaseOptions(
++      apiKey: required(platform, 'API_KEY', 'FIREBASE.$platformKey.API_KEY'),
++      appId: required(platform, 'APP_ID', 'FIREBASE.$platformKey.APP_ID'),
++      messagingSenderId: required(
++        firebase,
++        'MESSAGING_SENDER_ID',
++        'FIREBASE.MESSAGING_SENDER_ID',
++      ),
++      projectId: required(firebase, 'PROJECT_ID', 'FIREBASE.PROJECT_ID'),
++      storageBucket: optional(firebase, 'STORAGE_BUCKET'),
++      authDomain: web ? optional(platform, 'AUTH_DOMAIN') : null,
++      measurementId: web ? optional(platform, 'MEASUREMENT_ID') : null,
++      iosBundleId: optional(platform, 'BUNDLE_ID'),
++    );
++  }
++}
+diff --git a/lib/main.dart b/lib/main.dart
+index 282ea7c..c3fc858 100644
+--- a/lib/main.dart
++++ b/lib/main.dart
+@@ -10,6 +10,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+ import 'package:flutter_displaymode/flutter_displaymode.dart';
+ import 'package:rive/rive.dart' as rive;
+ import 'package:whispr/features/notifications/data/push_notification_service.dart';
++import 'app/env.dart';
+ import 'app/theme.dart';
+ import 'app/palette.dart';
+ import 'app/router.dart';
+@@ -18,9 +19,12 @@ import 'firebase_options.dart';
+ Future<void> main() async {
+   WidgetsFlutterBinding.ensureInitialized();
+ 
++  // Load local service credentials from the gitignored asset so plain
++  // `flutter run` / `flutter build apk` work without extra flags.
++  await AppEnv.load();
++
+   try {
+-    await SystemChrome.setPreferredOrientations(
+-        [DeviceOrientation.portraitUp]);
++    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+   } catch (e) {
+     debugPrint('Failed to lock orientation: $e');
+   }
+@@ -48,8 +52,7 @@ Future<void> main() async {
+   }
+ 
+   if (firebaseReady) {
+-    FlutterError.onError =
+-        FirebaseCrashlytics.instance.recordFlutterFatalError;
++    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+     PlatformDispatcher.instance.onError = (error, stack) {
+       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+       return true;
+diff --git a/pubspec.yaml b/pubspec.yaml
+index ee3b1fb..3ba67e2 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -80,6 +80,7 @@ flutter:
+       fonts:
+         - asset: assets/fonts/NotoSans-Regular.ttf
+   assets:
++    - secrets.json
+     - assets/images/
+     - assets/images/welcome2.riv
+     - assets/images/search.riv

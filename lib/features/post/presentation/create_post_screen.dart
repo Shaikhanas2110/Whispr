@@ -15,6 +15,7 @@ import '../../post/data/moderation_service.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/w_avatar.dart';
 import '../../../shared/widgets/w_gif_image.dart';
+import '../../../app/env.dart';
 import 'package:whispr/app/palette.dart';
 
 class CreatePostScreen extends ConsumerStatefulWidget {
@@ -151,9 +152,17 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 
   Future<void> _pickGif() async {
+    if (!AppEnv.hasGiphy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('GIF search is not configured for this build.'),
+        ),
+      );
+      return;
+    }
     final gif = await GiphyGet.getGif(
       context: context,
-      apiKey: 'xgoOqu43FnGUA7Rn9PMZOFZTjLU3XUPS',
+      apiKey: AppEnv.giphyApiKey,
       lang: GiphyLanguage.english,
       tabColor: NewPalette.primary,
     );

@@ -10,6 +10,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:rive/rive.dart' as rive;
 import 'package:whispr/features/notifications/data/push_notification_service.dart';
+import 'app/env.dart';
 import 'app/theme.dart';
 import 'app/palette.dart';
 import 'app/router.dart';
@@ -18,9 +19,12 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Load local service credentials from the gitignored asset so plain
+  // `flutter run` / `flutter build apk` work without extra flags.
+  await AppEnv.load();
+
   try {
-    await SystemChrome.setPreferredOrientations(
-        [DeviceOrientation.portraitUp]);
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   } catch (e) {
     debugPrint('Failed to lock orientation: $e');
   }
@@ -48,8 +52,7 @@ Future<void> main() async {
   }
 
   if (firebaseReady) {
-    FlutterError.onError =
-        FirebaseCrashlytics.instance.recordFlutterFatalError;
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
     PlatformDispatcher.instance.onError = (error, stack) {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
       return true;
