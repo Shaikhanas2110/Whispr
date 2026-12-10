@@ -17,17 +17,15 @@ class NewPalette {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => isDark ? const Color(0xFF8C97B8) : Colors.red;
-  static Color get background =>
-      isDark ? const Color(0xFF0D0D10) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFFB5B5B5);
+  static Color get primary => const Color(0xFF1C1C1F);
+  static Color get background => const Color(0xFFFFFFFF);
+  static Color get white => const Color(0xFF1C1C1F);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
 
-  static Color get cardBg => surfaceMuted.withOpacity(0.12);
-  static Color get border => surfaceMuted.withOpacity(0.25);
-  static Color get primarySoft => primary.withOpacity(0.15);
-  static Color get textMuted => surfaceMuted.withOpacity(0.7);
+  static Color get cardBg => const Color(0xFFFFFFFF);
+  static Color get border => const Color(0xFFE5E7EB);
+  static Color get primarySoft => const Color(0xFFF3F4F6);
+  static Color get textMuted => const Color(0xFF9CA3AF);
 }
 
 class ProfileScreen extends ConsumerWidget {
@@ -45,52 +43,45 @@ class ProfileScreen extends ConsumerWidget {
         elevation: 0,
         centerTitle: false,
         titleSpacing: 16,
-        title: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('👤', style: TextStyle(fontSize: 18)),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RichText(
-                  text: TextSpan(
-                    text: 'P',
-                    style: TextStyle(
-                      fontFamily: 'Nunito',
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: NewPalette.primary,
-                      letterSpacing: -0.5,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: 'rofile',
-                        style: TextStyle(
-                          color: NewPalette.white,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ],
-                  ),
+            RichText(
+              text: TextSpan(
+                text: 'P',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: NewPalette.primary,
+                  letterSpacing: -0.5,
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 1),
-                  child: Text(
-                    'U S E R  S E T T I N G S',
+                children: [
+                  TextSpan(
+                    text: 'rofile',
                     style: TextStyle(
-                      fontFamily: 'Nunito',
-                      fontSize: 7.5,
-                      fontWeight: FontWeight.w600,
-                      color: NewPalette.white.withOpacity(0.35),
-                      letterSpacing: 1.5,
-                      height: 0.9,
+                      color: NewPalette.white,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
                     ),
                   ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 1),
+              child: Text(
+                'U S E R  S E T T I N G S',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 8,
+                  fontWeight: FontWeight.w600,
+                  color: NewPalette.surfaceMuted,
+                  letterSpacing: 1.5,
+                  height: 0.9,
                 ),
-              ],
+              ),
             ),
           ],
         ),
@@ -102,17 +93,18 @@ class ProfileScreen extends ConsumerWidget {
           GestureDetector(
             onTap: () => _showSettings(context, ref),
             child: Container(
-              margin: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
-              padding: const EdgeInsets.all(9),
+              margin: const EdgeInsets.only(right: 16, top: 12, bottom: 12),
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: NewPalette.cardBg,
-                borderRadius: BorderRadius.circular(12),
+                color: NewPalette.background,
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: NewPalette.border),
               ),
               child: Icon(
                 Icons.settings_outlined,
                 color: NewPalette.white,
-                size: 20,
+                size: 18,
               ),
             ),
           ),
@@ -138,7 +130,9 @@ class ProfileScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: NewPalette.background,
-      shape: Border(top: BorderSide(color: NewPalette.border, width: 1.5)),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
       builder: (_) => const _SettingsSheet(),
     );
   }
@@ -154,13 +148,13 @@ class _ProfileBody extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: NewPalette.background,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             side: BorderSide(color: NewPalette.border)),
         title: Text('New pseudonym?',
             style: TextStyle(
                 fontFamily: 'Nunito',
                 color: NewPalette.white,
-                fontWeight: FontWeight.w600)),
+                fontWeight: FontWeight.w700)),
         content: TextStyle(
                 color: NewPalette.surfaceMuted,
                 fontSize: 13,
@@ -173,7 +167,7 @@ class _ProfileBody extends ConsumerWidget {
             child: Text('Cancel',
                 style: TextStyle(
                     fontFamily: 'Nunito',
-                    color: NewPalette.white,
+                    color: NewPalette.surfaceMuted,
                     fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
@@ -192,15 +186,15 @@ class _ProfileBody extends ConsumerWidget {
                   .update({'pseudonym': newPseudo});
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text('You are now $newPseudo 🎭',
-                      style: TextStyle(
+                  content: Text('You are now $newPseudo',
+                      style: const TextStyle(
                           fontFamily: 'Nunito',
-                          fontWeight: FontWeight.w700,
-                          color: NewPalette.background)),
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   backgroundColor: NewPalette.primary,
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(8)),
                 ));
               }
             },
@@ -208,13 +202,13 @@ class _ProfileBody extends ConsumerWidget {
               backgroundColor: NewPalette.primary,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(8)),
             ),
-            child: Text('Regenerate',
+            child: const Text('Regenerate',
                 style: TextStyle(
                     fontFamily: 'Nunito',
-                    fontWeight: FontWeight.w700,
-                    color: NewPalette.background)),
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white)),
           ),
         ],
       ),
@@ -227,13 +221,13 @@ class _ProfileBody extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: NewPalette.background,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             side: const BorderSide(color: Colors.redAccent)),
         title: const Text('Delete all data?',
             style: TextStyle(
                 fontFamily: 'Nunito',
                 color: Colors.redAccent,
-                fontWeight: FontWeight.w600)),
+                fontWeight: FontWeight.w700)),
         content: TextStyle(
                 color: NewPalette.surfaceMuted,
                 fontSize: 13,
@@ -246,7 +240,7 @@ class _ProfileBody extends ConsumerWidget {
             child: Text('Cancel',
                 style: TextStyle(
                     fontFamily: 'Nunito',
-                    color: NewPalette.textMuted,
+                    color: NewPalette.surfaceMuted,
                     fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
@@ -268,11 +262,11 @@ class _ProfileBody extends ConsumerWidget {
                 backgroundColor: Colors.redAccent,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12))),
+                    borderRadius: BorderRadius.circular(8))),
             child: const Text('Delete Everything',
                 style: TextStyle(
                     fontFamily: 'Nunito',
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white)),
           ),
         ],
@@ -286,13 +280,13 @@ class _ProfileBody extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: NewPalette.background,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             side: BorderSide(color: NewPalette.border)),
         title: Text('Sign out?',
             style: TextStyle(
                 fontFamily: 'Nunito',
                 color: NewPalette.white,
-                fontWeight: FontWeight.w600)),
+                fontWeight: FontWeight.w700)),
         content: TextStyle(
                 color: NewPalette.surfaceMuted,
                 fontSize: 13,
@@ -305,7 +299,7 @@ class _ProfileBody extends ConsumerWidget {
             child: Text('Cancel',
                 style: TextStyle(
                     fontFamily: 'Nunito',
-                    color: NewPalette.textMuted,
+                    color: NewPalette.surfaceMuted,
                     fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
@@ -315,16 +309,16 @@ class _ProfileBody extends ConsumerWidget {
               if (context.mounted) context.go('/onboarding');
             },
             style: ElevatedButton.styleFrom(
-                backgroundColor: NewPalette.cardBg,
+                backgroundColor: NewPalette.primarySoft,
                 elevation: 0,
                 side: BorderSide(color: NewPalette.border),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12))),
+                    borderRadius: BorderRadius.circular(8))),
             child: Text('Sign Out',
                 style: TextStyle(
                     fontFamily: 'Nunito',
                     color: NewPalette.white,
-                    fontWeight: FontWeight.w700)),
+                    fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -355,8 +349,8 @@ class _ProfileBody extends ConsumerWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: NewPalette.cardBg,
-              borderRadius: BorderRadius.circular(16),
+              color: NewPalette.background,
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: NewPalette.border),
             ),
             child: Column(
@@ -364,52 +358,53 @@ class _ProfileBody extends ConsumerWidget {
                 WAvatar(
                   pseudonym: user.pseudonym,
                   colorIndex: user.avatarColorIndex,
-                  size: 76,
+                  size: 72,
                   isPremium: user.isPremium,
                   showRing: true,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Text(
                   user.pseudonym,
                   style: TextStyle(
                       fontFamily: 'Nunito',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
                       color: NewPalette.white,
-                      letterSpacing: -0.4),
+                      letterSpacing: -0.3),
                 ),
                 const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      width: 8,
-                      height: 8,
+                      width: 6,
+                      height: 6,
                       decoration: BoxDecoration(
                           shape: BoxShape.circle, color: NewPalette.primary),
                     ),
                     const SizedBox(width: 6),
-                    Text('Anonymous Status',
+                    Text('Anonymous Identity',
                         style: TextStyle(
                             fontFamily: 'Nunito',
-                            fontSize: 13,
-                            color: NewPalette.primary,
-                            fontWeight: FontWeight.w700)),
+                            fontSize: 12,
+                            color: NewPalette.surfaceMuted,
+                            fontWeight: FontWeight.w600)),
                     if (user.isPremium) ...[
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: NewPalette.primary,
-                          borderRadius: BorderRadius.circular(6),
+                          color: NewPalette.primarySoft,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: NewPalette.border),
                         ),
-                        child: Text('✦ PREMIUM',
+                        child: Text('PRO',
                             style: TextStyle(
                                 fontFamily: 'Nunito',
                                 fontSize: 9,
-                                color: NewPalette.background,
-                                fontWeight: FontWeight.w600,
+                                color: NewPalette.white,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.5)),
                       ),
                     ],
@@ -418,8 +413,8 @@ class _ProfileBody extends ConsumerWidget {
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    _StatPill(label: 'Posts', value: '${user.postCount}'),
-                    const SizedBox(width: 10),
+                    _StatPill(label: 'Total Posts', value: '${user.postCount}'),
+                    const SizedBox(width: 12),
                     _StatPill(
                       label: 'Member Since',
                       value: '${user.joinedAt.month}/${user.joinedAt.year}',
@@ -428,21 +423,31 @@ class _ProfileBody extends ConsumerWidget {
                 ),
               ],
             ),
-          ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, end: 0),
-          const SizedBox(height: 16),
+          ).animate().fadeIn(duration: 300.ms),
+          const SizedBox(height: 14),
           if (!user.isPremium)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: NewPalette.primarySoft,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                    color: NewPalette.primary.withOpacity(0.25), width: 1.5),
+                color: NewPalette.background,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: NewPalette.border),
               ),
               child: Row(
                 children: [
-                  const Text('✨', style: TextStyle(fontSize: 24)),
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: NewPalette.primarySoft,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: NewPalette.border),
+                    ),
+                    child: Center(
+                      child: Text('✨', style: const TextStyle(fontSize: 16)),
+                    ),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -451,14 +456,14 @@ class _ProfileBody extends ConsumerWidget {
                         Text('Undertone Premium',
                             style: TextStyle(
                                 fontFamily: 'Nunito',
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
                                 color: NewPalette.white)),
                         const SizedBox(height: 2),
                         Text('No ads · 1k character limits · Badges',
                             style: TextStyle(
                                 fontFamily: 'Nunito',
-                                fontSize: 12,
+                                fontSize: 11.5,
                                 color: NewPalette.surfaceMuted)),
                       ],
                     ),
@@ -469,32 +474,32 @@ class _ProfileBody extends ConsumerWidget {
                       backgroundColor: NewPalette.primary,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(8)),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                          horizontal: 14, vertical: 8),
                     ),
-                    child: Text('\$3.99/mo',
+                    child: const Text('\$3.99/mo',
                         style: TextStyle(
                             fontFamily: 'Nunito',
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: NewPalette.background)),
+                            color: Colors.white)),
                   ),
                 ],
               ),
-            ).animate(delay: 150.ms).fadeIn(duration: 400.ms),
+            ).animate(delay: 100.ms).fadeIn(duration: 300.ms),
           const SizedBox(height: 20),
           Text('Your Communities',
               style: TextStyle(
                   fontFamily: 'Nunito',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                   color: NewPalette.white)),
           const SizedBox(height: 10),
           communitiesAsync.when(
             loading: () => Center(
               child: Padding(
-                padding: EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(16.0),
                 child: CircularProgressIndicator(
                     strokeWidth: 2, color: NewPalette.primary),
               ),
@@ -502,12 +507,10 @@ class _ProfileBody extends ConsumerWidget {
             error: (err, _) =>
                 const _EmptySection(label: 'Failed to synchronize communities'),
             data: (allCommunitiesList) {
-              // Normalize user joined strings to lowercase trimmed formats to prevent mismatch drops
               final userJoinedIds = user.joinedCommunities
                   .map((id) => id.trim().toLowerCase())
                   .toSet();
 
-              // FIX: Case-insensitive lookups ensure custom user-created communities pass cleanly
               final joinedCommunitiesList = allCommunitiesList.where((c) {
                 final String communityId =
                     (c['id'] as String? ?? '').trim().toLowerCase();
@@ -530,14 +533,14 @@ class _ProfileBody extends ConsumerWidget {
           Text('Account',
               style: TextStyle(
                   fontFamily: 'Nunito',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                   color: NewPalette.white)),
           const SizedBox(height: 10),
           _ActionTile(
             icon: Icons.refresh_rounded,
             label: 'Regenerate pseudonym',
-            color: NewPalette.primary,
+            color: NewPalette.white,
             onTap: () => _confirmRegeneratePseudonym(context, user),
           ),
           _ActionTile(
@@ -569,26 +572,27 @@ class _StatPill extends StatelessWidget {
     NewPalette.sync(context);
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: NewPalette.cardBg,
-          borderRadius: BorderRadius.circular(12),
+          color: NewPalette.background,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: NewPalette.border),
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(value,
                 style: TextStyle(
                     fontFamily: 'Nunito',
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: NewPalette.primary)),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: NewPalette.white)),
             const SizedBox(height: 2),
             Text(label,
                 style: TextStyle(
                     fontFamily: 'Nunito',
                     fontSize: 11,
-                    color: NewPalette.textMuted,
+                    color: NewPalette.surfaceMuted,
                     fontWeight: FontWeight.w600)),
           ],
         ),
@@ -608,13 +612,15 @@ class _EmptySection extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: NewPalette.cardBg,
-        borderRadius: BorderRadius.circular(12),
+        color: NewPalette.background,
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: NewPalette.border),
       ),
       child: Text(label,
           style: TextStyle(
-              fontFamily: 'Nunito', color: NewPalette.textMuted, fontSize: 13),
+              fontFamily: 'Nunito',
+              color: NewPalette.surfaceMuted,
+              fontSize: 13),
           textAlign: TextAlign.center),
     );
   }
@@ -627,30 +633,39 @@ class _CommunityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     NewPalette.sync(context);
-    final color = Color(data['color'] as int);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: NewPalette.cardBg,
-        borderRadius: BorderRadius.circular(12),
+        color: NewPalette.background,
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: NewPalette.border),
       ),
       child: Row(
         children: [
-          Text(data['icon'] as String? ?? '💬',
-              style: const TextStyle(fontSize: 18)),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: NewPalette.primarySoft,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: NewPalette.border),
+            ),
+            child: Center(
+              child: Text(data['icon'] as String? ?? '💬',
+                  style: const TextStyle(fontSize: 14)),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
               child: Text(data['name'] as String? ?? '',
                   style: TextStyle(
                       fontFamily: 'Nunito',
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: NewPalette.white))),
-          Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+          Icon(Icons.arrow_outward_rounded,
+              size: 16, color: NewPalette.surfaceMuted),
         ],
       ),
     );
@@ -675,27 +690,27 @@ class _ActionTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: NewPalette.cardBg,
-          borderRadius: BorderRadius.circular(12),
+          color: NewPalette.background,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: NewPalette.border),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: color),
+            Icon(icon, size: 18, color: color),
             const SizedBox(width: 12),
             Expanded(
                 child: Text(label,
                     style: TextStyle(
                         fontFamily: 'Nunito',
-                        fontSize: 14,
+                        fontSize: 13,
                         color: color == NewPalette.surfaceMuted
                             ? NewPalette.white
                             : color,
-                        fontWeight: FontWeight.w700))),
+                        fontWeight: FontWeight.w600))),
             Icon(Icons.chevron_right_rounded,
-                size: 18, color: NewPalette.textMuted.withOpacity(0.4)),
+                size: 16, color: NewPalette.surfaceMuted),
           ],
         ),
       ),
@@ -710,26 +725,26 @@ class _SettingsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     NewPalette.sync(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 36),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
             child: Container(
-              width: 44,
-              height: 5,
+              width: 36,
+              height: 4,
               decoration: BoxDecoration(
                   color: NewPalette.border,
-                  borderRadius: BorderRadius.circular(3)),
+                  borderRadius: BorderRadius.circular(2)),
             ),
           ),
           const SizedBox(height: 18),
           Text('Settings',
               style: TextStyle(
                   fontFamily: 'Nunito',
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
                   color: NewPalette.white)),
           const SizedBox(height: 16),
           _SettingsRow(
@@ -756,7 +771,7 @@ class _SettingsSheet extends ConsumerWidget {
               icon: Icons.privacy_tip_outlined,
               label: 'Privacy Policy',
               trailing: Icon(Icons.open_in_new,
-                  size: 16, color: NewPalette.textMuted),
+                  size: 16, color: NewPalette.surfaceMuted),
             ),
           ),
           _SettingsRow(
@@ -765,8 +780,8 @@ class _SettingsSheet extends ConsumerWidget {
             trailing: Text('1.0.0',
                 style: TextStyle(
                     fontFamily: 'Nunito',
-                    color: NewPalette.textMuted,
-                    fontSize: 13,
+                    color: NewPalette.surfaceMuted,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600)),
           ),
         ],
@@ -789,13 +804,13 @@ class _SettingsRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: NewPalette.surfaceMuted),
-          const SizedBox(width: 14),
+          Icon(icon, size: 18, color: NewPalette.surfaceMuted),
+          const SizedBox(width: 12),
           Expanded(
               child: Text(label,
                   style: TextStyle(
                       fontFamily: 'Nunito',
-                      fontSize: 14,
+                      fontSize: 13,
                       color: NewPalette.white,
                       fontWeight: FontWeight.w600))),
           trailing,
@@ -821,44 +836,48 @@ class _PremiumSheet extends StatelessWidget {
     NewPalette.sync(context);
     return Container(
       padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 16,
+        left: 20,
+        right: 20,
+        top: 14,
         bottom: MediaQuery.of(context).viewInsets.bottom + 36,
       ),
       decoration: BoxDecoration(
         color: NewPalette.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: NewPalette.border, width: 1.5)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: NewPalette.border, width: 1)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Center(
             child: Container(
-              width: 44,
-              height: 5,
+              width: 36,
+              height: 4,
               decoration: BoxDecoration(
                   color: NewPalette.border,
-                  borderRadius: BorderRadius.circular(3)),
+                  borderRadius: BorderRadius.circular(2)),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Container(
-            padding: const EdgeInsets.all(12),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
               color: NewPalette.primarySoft,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: NewPalette.border),
             ),
-            child: Text('✦',
-                style: TextStyle(fontSize: 26, color: NewPalette.primary)),
+            child: Center(
+              child: Text('✦',
+                  style: TextStyle(fontSize: 20, color: NewPalette.primary)),
+            ),
           ),
           const SizedBox(height: 12),
           Text('Undertone Premium',
               style: TextStyle(
                   fontFamily: 'Nunito',
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                   color: NewPalette.white)),
           const SizedBox(height: 4),
           TextStyle(
@@ -866,20 +885,20 @@ class _PremiumSheet extends StatelessWidget {
                   fontSize: 13,
                   color: NewPalette.surfaceMuted)
               .tText('Support the community and unlock perks'),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           ..._perks.map((p) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
                   children: [
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: 30,
+                      height: 30,
                       decoration: BoxDecoration(
-                        color: NewPalette.cardBg,
-                        borderRadius: BorderRadius.circular(8),
+                        color: NewPalette.primarySoft,
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: NewPalette.border),
                       ),
-                      child: Icon(p.$1, size: 16, color: NewPalette.primary),
+                      child: Icon(p.$1, size: 15, color: NewPalette.primary),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -888,14 +907,14 @@ class _PremiumSheet extends StatelessWidget {
                               fontFamily: 'Nunito',
                               fontSize: 13,
                               color: NewPalette.white,
-                              fontWeight: FontWeight.w700)),
+                              fontWeight: FontWeight.w600)),
                     ),
                     Icon(Icons.check_rounded,
                         size: 16, color: NewPalette.primary),
                   ],
                 ),
               )),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Row(
             children: [
               Expanded(
@@ -907,7 +926,7 @@ class _PremiumSheet extends StatelessWidget {
                   onTap: () => Navigator.pop(context),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: _PriceButton(
                   label: 'Annual Plan',
@@ -919,13 +938,13 @@ class _PremiumSheet extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
-            'Subscriptions auto-renew via system app store stores.\nCancel anytime in subscription profiles.',
+            'Subscriptions auto-renew via system app store.\nCancel anytime in subscription settings.',
             style: TextStyle(
                 fontFamily: 'Nunito',
-                fontSize: 10,
-                color: NewPalette.textMuted,
+                fontSize: 11,
+                color: NewPalette.surfaceMuted,
                 height: 1.4),
             textAlign: TextAlign.center,
           ),
@@ -956,10 +975,10 @@ class _PriceButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: isBest ? NewPalette.primary : NewPalette.cardBg,
-          borderRadius: BorderRadius.circular(12),
+          color: isBest ? NewPalette.primary : NewPalette.background,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
               color: isBest ? Colors.transparent : NewPalette.border),
         ),
@@ -970,29 +989,25 @@ class _PriceButton extends StatelessWidget {
               style: TextStyle(
                   fontFamily: 'Nunito',
                   fontSize: 11,
-                  color: isBest
-                      ? NewPalette.background.withOpacity(0.7)
-                      : NewPalette.textMuted,
-                  fontWeight: FontWeight.w700),
+                  color: isBest ? Colors.white70 : NewPalette.surfaceMuted,
+                  fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 2),
             Text(
               price,
               style: TextStyle(
                   fontFamily: 'Nunito',
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: isBest ? NewPalette.background : NewPalette.white),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: isBest ? Colors.white : NewPalette.white),
             ),
             Text(
               sub,
               style: TextStyle(
                   fontFamily: 'Nunito',
                   fontSize: 11,
-                  color: isBest
-                      ? NewPalette.background.withOpacity(0.8)
-                      : NewPalette.primary,
-                  fontWeight: FontWeight.w700),
+                  color: isBest ? Colors.white70 : NewPalette.surfaceMuted,
+                  fontWeight: FontWeight.w600),
             ),
           ],
         ),

@@ -6,20 +6,20 @@ import 'package:rive/rive.dart';
 import '../data/auth_service.dart';
 
 class NewPalette {
-  static bool isDark = false;
+  static bool isDark = true;
   static void sync(BuildContext context) {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => Colors.red;
+  static Color get primary => const Color(0xFF1C1C1F);
   static Color get background => const Color(0xFFFFFFFF);
   static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFFB5B5B5);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
 
-  static Color get cardBg => surfaceMuted.withOpacity(0.12);
-  static Color get border => surfaceMuted.withOpacity(0.25);
-  static Color get primarySoft => primary.withOpacity(0.15);
-  static Color get textMuted => surfaceMuted.withOpacity(0.7);
+  static Color get cardBg => const Color(0xFFFFFFFF);
+  static Color get border => const Color(0xFFE5E7EB);
+  static Color get primarySoft => const Color(0xFFF3F4F6);
+  static Color get textMuted => const Color(0xFF9CA3AF);
 }
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -37,7 +37,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Future<void> _init() async {
-    await Future.delayed(const Duration(milliseconds: 2500));
+    await Future.delayed(const Duration(milliseconds: 2200));
     if (!mounted) return;
 
     final authService = ref.read(authServiceProvider);
@@ -50,79 +50,78 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    NewPalette.sync(context);
     return Scaffold(
       backgroundColor: NewPalette.background,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Rive structural runtime instance asset box
             Container(
-              width: 140,
-              height: 140,
+              width: 120,
+              height: 120,
               decoration: BoxDecoration(
-                color: NewPalette.cardBg,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: NewPalette.border, width: 1.5),
+                color: NewPalette.primarySoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: NewPalette.border, width: 1),
               ),
               child: const ClipRRect(
-                borderRadius: BorderRadius.all(Radius.circular(22)),
+                borderRadius: BorderRadius.all(Radius.circular(11)),
                 child: RiveAnimation.asset(
                   'assets/images/welcome2.riv',
                   fit: BoxFit.cover,
-                  animations: ['loop', 'idle'], // Fallback structural states
+                  animations: ['loop', 'idle'],
                   placeHolder: Center(
-                    child: Text('🫧', style: TextStyle(fontSize: 44)),
+                    child: Text('🫧', style: TextStyle(fontSize: 40)),
                   ),
                 ),
               ),
-            )
-                .animate()
-                .scale(duration: 650.ms, curve: Curves.easeOutBack)
-                .then(delay: 100.ms)
-                .shimmer(
-                    duration: 1000.ms,
-                    color: NewPalette.primary.withOpacity(0.2)),
-
-            const SizedBox(height: 32),
-
-            Text('undertone',
+            ).animate().scale(duration: 500.ms, curve: Curves.easeOutCubic),
+            const SizedBox(height: 28),
+            RichText(
+              text: TextSpan(
+                text: 'U',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  color: NewPalette.primary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                  fontSize: 34,
+                ),
+                children: [
+                  TextSpan(
+                    text: 'ndertone',
                     style: TextStyle(
-                      fontFamily: 'Nunito',
                       color: NewPalette.white,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.8,
-                      fontSize: 44,
-                    ))
-                .animate(delay: 150.ms)
-                .fadeIn(duration: 400.ms)
-                .slideY(begin: 0.15, end: 0),
-
-            const SizedBox(height: 8),
-
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            )
+                .animate(delay: 100.ms)
+                .fadeIn(duration: 350.ms)
+                .slideY(begin: 0.1, end: 0),
+            const SizedBox(height: 6),
             Text(
-              'share freely. stay anonymous.',
+              'A N O N Y M O U S',
               style: TextStyle(
                 fontFamily: 'Nunito',
-                color: NewPalette.textMuted,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                letterSpacing: 0.2,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: NewPalette.surfaceMuted,
+                letterSpacing: 2.0,
               ),
-            ).animate(delay: 300.ms).fadeIn(duration: 400.ms),
-
-            const SizedBox(height: 64),
-
-            // Minimal layout tracker progress loop element configuration
+            ).animate(delay: 200.ms).fadeIn(duration: 350.ms),
+            const SizedBox(height: 54),
             SizedBox(
-              width: 20,
-              height: 20,
+              width: 18,
+              height: 18,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 color: NewPalette.primary,
-                backgroundColor: NewPalette.primarySoft,
               ),
-            ).animate(delay: 450.ms).fadeIn(duration: 300.ms),
+            ).animate(delay: 350.ms).fadeIn(duration: 250.ms),
           ],
         ),
       ),

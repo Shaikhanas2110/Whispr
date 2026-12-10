@@ -9,17 +9,15 @@ class NewPalette {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => isDark ? const Color(0xFF8C97B8) : Colors.red;
-  static Color get background =>
-      isDark ? const Color(0xFF0D0D10) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFFB5B5B5);
+  static Color get primary => const Color(0xFF1C1C1F);
+  static Color get background => const Color(0xFFFFFFFF);
+  static Color get white => const Color(0xFF1C1C1F);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
 
-  static Color get cardBg => white.withOpacity(0.03);
-  static Color get border => white.withOpacity(0.08);
-  static Color get primarySoft => primary.withOpacity(0.12);
-  static Color get textMuted => white.withOpacity(0.45);
+  static Color get cardBg => const Color(0xFFFFFFFF);
+  static Color get border => const Color(0xFFE5E7EB);
+  static Color get primarySoft => const Color(0xFFF3F4F6);
+  static Color get textMuted => const Color(0xFF9CA3AF);
 }
 
 class CommunityScreen extends ConsumerStatefulWidget {
@@ -37,7 +35,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: NewPalette.background,
-      shape: Border(top: BorderSide(color: NewPalette.border, width: 1.5)),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
       builder: (ctx) => const _CreateCommunityModal(),
     );
   }
@@ -49,221 +49,197 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
 
     return Scaffold(
       backgroundColor: NewPalette.background,
-      body: Stack(
-        children: [
-          // Background Top Corner Gradient Mesh Pop
-          Positioned(
-            top: -80,
-            left: -40,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    NewPalette.primary.withOpacity(0.06),
-                    Colors.transparent,
+      body: communitiesAsync.when(
+        loading: () => Center(
+          child: CircularProgressIndicator(
+              color: NewPalette.primary, strokeWidth: 2),
+        ),
+        error: (err, _) => Center(
+          child: Text('Error loading tribes: $err',
+              style: const TextStyle(
+                  color: Colors.redAccent,
+                  fontFamily: 'Nunito',
+                  fontWeight: FontWeight.bold)),
+        ),
+        data: (communitiesList) {
+          final filtered = communitiesList.where((c) {
+            if (_query.trim().isEmpty) return true;
+            return (c['name'] as String)
+                .toLowerCase()
+                .contains(_query.toLowerCase());
+          }).toList();
+
+          return CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                backgroundColor: NewPalette.background,
+                elevation: 0,
+                titleSpacing: 16,
+                toolbarHeight: 64,
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RichText(
+                      text: TextSpan(
+                        text: 'C',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          color: NewPalette.primary,
+                          letterSpacing: -0.5,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: 'ommunities',
+                            style: TextStyle(
+                              color: NewPalette.white,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'D I S C O V E R  T R I B E S',
+                      style: TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 8,
+                        fontWeight: FontWeight.w600,
+                        color: NewPalette.surfaceMuted,
+                        letterSpacing: 1.6,
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ),
-          ),
-
-          communitiesAsync.when(
-            loading: () => Center(
-              child: CircularProgressIndicator(
-                  color: NewPalette.primary, strokeWidth: 2),
-            ),
-            error: (err, _) => Center(
-              child: Text('Error loading tribes: $err',
-                  style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontFamily: 'Nunito',
-                      fontWeight: FontWeight.bold)),
-            ),
-            data: (communitiesList) {
-              final filtered = communitiesList.where((c) {
-                if (_query.trim().isEmpty) return true;
-                return (c['name'] as String)
-                    .toLowerCase()
-                    .contains(_query.toLowerCase());
-              }).toList();
-
-              return CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  SliverAppBar(
-                    pinned: true,
-                    backgroundColor: NewPalette.background.withOpacity(0.85),
-                    elevation: 0,
-                    titleSpacing: 20,
-                    expandedHeight: 76,
-                    toolbarHeight: 70,
-                    title: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        RichText(
-                          text: TextSpan(
-                            text: 'C',
-                            style: TextStyle(
-                              fontFamily: 'Nunito',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              color: NewPalette.primary,
-                              letterSpacing: -0.5,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: 'ommunities',
-                                style: TextStyle(
-                                  color: NewPalette.white,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.1,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'D I S C O V E R  T R I B E S',
-                          style: TextStyle(
-                            fontFamily: 'Nunito',
-                            fontSize: 8,
-                            fontWeight: FontWeight.w600,
-                            color: NewPalette.textMuted,
-                            letterSpacing: 1.6,
-                          ),
-                        ),
-                      ],
-                    ),
-                    actions: [
-                      GestureDetector(
-                        onTap: () => _showCreateCommunitySheet(context),
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 14),
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: NewPalette.cardBg,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: NewPalette.border),
-                          ),
-                          child: Icon(Icons.add,
-                              color: NewPalette.white, size: 20),
-                        ),
+                actions: [
+                  GestureDetector(
+                    onTap: () => _showCreateCommunitySheet(context),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 16),
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: NewPalette.background,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: NewPalette.border),
                       ),
-                    ],
-                    bottom: PreferredSize(
-                      preferredSize: const Size.fromHeight(64),
-                      child: Container(
-                        color: Colors.transparent,
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        child: TextField(
-                          onChanged: (v) => setState(() => _query = v),
-                          style: TextStyle(
-                              fontSize: 14,
-                              color: NewPalette.white,
-                              fontFamily: 'Nunito'),
-                          cursorColor: NewPalette.primary,
-                          decoration: InputDecoration(
-                            hintText: 'Search communities...',
-                            hintStyle: TextStyle(
-                                color: NewPalette.textMuted,
-                                fontSize: 13,
-                                fontFamily: 'Nunito'),
-                            prefixIcon: Icon(Icons.search_rounded,
-                                color: NewPalette.textMuted, size: 18),
-                            suffixIcon: _query.isNotEmpty
-                                ? GestureDetector(
-                                    onTap: () => setState(() => _query = ''),
-                                    child: Icon(Icons.clear_rounded,
-                                        size: 16, color: NewPalette.textMuted),
-                                  )
-                                : null,
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 10),
-                            isDense: true,
-                            filled: true,
-                            fillColor: NewPalette.white.withOpacity(0.03),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: NewPalette.border),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: NewPalette.border),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                  color: NewPalette.primary, width: 1.2),
-                            ),
-                          ),
+                      child: Icon(Icons.add, color: NewPalette.white, size: 18),
+                    ),
+                  ),
+                ],
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(60),
+                  child: Container(
+                    color: NewPalette.background,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: TextField(
+                      onChanged: (v) => setState(() => _query = v),
+                      style: TextStyle(
+                          fontSize: 14,
+                          color: NewPalette.white,
+                          fontFamily: 'Nunito'),
+                      cursorColor: NewPalette.primary,
+                      decoration: InputDecoration(
+                        hintText: 'Search communities...',
+                        hintStyle: TextStyle(
+                            color: NewPalette.surfaceMuted,
+                            fontSize: 13,
+                            fontFamily: 'Nunito'),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            color: NewPalette.surfaceMuted, size: 18),
+                        suffixIcon: _query.isNotEmpty
+                            ? GestureDetector(
+                                onTap: () => setState(() => _query = ''),
+                                child: Icon(Icons.clear_rounded,
+                                    size: 16, color: NewPalette.surfaceMuted),
+                              )
+                            : null,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 10),
+                        isDense: true,
+                        filled: true,
+                        fillColor: NewPalette.primarySoft,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: NewPalette.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: NewPalette.border),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide:
+                              BorderSide(color: NewPalette.primary, width: 1.2),
                         ),
                       ),
                     ),
                   ),
-                  if (filtered.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('🫧', style: TextStyle(fontSize: 40)),
-                            SizedBox(height: 12),
-                            Text('No communities found',
-                                style: TextStyle(
-                                  fontFamily: 'Nunito',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: NewPalette.surfaceMuted,
-                                )),
-                          ],
-                        ),
-                      ),
-                    )
-                  else ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                        child: Text(
-                          'EXPLORE ALL',
-                          style: TextStyle(
-                            fontFamily: 'Nunito',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: NewPalette.textMuted,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
+                ),
+              ),
+              if (filtered.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('🫧', style: TextStyle(fontSize: 40)),
+                        const SizedBox(height: 12),
+                        Text('No communities found',
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: NewPalette.surfaceMuted,
+                            )),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                    child: Text(
+                      'EXPLORE ALL',
+                      style: TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: NewPalette.surfaceMuted,
+                        letterSpacing: 1.0,
                       ),
                     ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 130),
-                      sliver: SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          childAspectRatio: 1.02,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) => _CommunityCard(
-                              data: filtered[index], index: index),
-                          childCount: filtered.length,
-                        ),
-                      ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                  sliver: SliverGrid(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 1.15,
                     ),
-                  ],
-                ],
-              );
-            },
-          ),
-        ],
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) =>
+                          _CommunityCard(data: filtered[index], index: index),
+                      childCount: filtered.length,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -280,7 +256,7 @@ class _CreateCommunityModal extends ConsumerStatefulWidget {
 class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
   final _nameCtrl = TextEditingController();
   String _selectedIcon = '🫧';
-  int _selectedColorValue = 0xFF8C97B8;
+  int _selectedColorValue = 0xFF1C1C1F;
 
   final List<String> _emojis = [
     '🫧',
@@ -297,12 +273,12 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
     '🤫'
   ];
   final List<int> _colors = [
-    0xFF8C97B8,
-    0xFFB08968,
-    0xFF7C9885,
-    0xFF6C93B0,
-    0xFFA88BB0,
-    0xFFC2A66B
+    0xFF1C1C1F,
+    0xFF4B5563,
+    0xFF6B7280,
+    0xFF9CA3AF,
+    0xFF2563EB,
+    0xFF059669
   ];
 
   void _submit() async {
@@ -365,27 +341,25 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
                   borderRadius: BorderRadius.circular(10)),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Text(
-            'Launch New Tribe',
+            'Create Community',
             style: TextStyle(
                 fontFamily: 'Nunito',
                 fontSize: 18,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: NewPalette.white),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Row(
             children: [
               Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: Color(_selectedColorValue).withOpacity(0.10),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                      color: Color(_selectedColorValue).withOpacity(0.25),
-                      width: 1.5),
+                  color: NewPalette.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: NewPalette.border),
                 ),
                 child: Center(
                     child: Text(_selectedIcon,
@@ -408,23 +382,23 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
                       null,
                   cursorColor: NewPalette.primary,
                   decoration: InputDecoration(
-                    hintText: 'Tribe name...',
+                    hintText: 'Community name...',
                     hintStyle: TextStyle(
-                        color: NewPalette.textMuted,
+                        color: NewPalette.surfaceMuted,
                         fontSize: 14,
                         fontFamily: 'Nunito'),
                     filled: true,
-                    fillColor: NewPalette.white.withOpacity(0.02),
+                    fillColor: NewPalette.primarySoft,
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 12),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: NewPalette.border)),
                     enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: NewPalette.border)),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(8),
                       borderSide:
                           BorderSide(color: NewPalette.primary, width: 1.2),
                     ),
@@ -433,15 +407,14 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           Text(
             'Choose Token Badge',
             style: TextStyle(
                 fontFamily: 'Nunito',
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: NewPalette.surfaceMuted,
-                letterSpacing: 0.3),
+                color: NewPalette.surfaceMuted),
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -457,13 +430,13 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
                   width: 40,
                   decoration: BoxDecoration(
                     color: _selectedIcon == _emojis[i]
-                        ? NewPalette.white.withOpacity(0.06)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                        ? NewPalette.primarySoft
+                        : NewPalette.background,
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: _selectedIcon == _emojis[i]
                           ? NewPalette.primary
-                          : Colors.transparent,
+                          : NewPalette.border,
                       width: 1,
                     ),
                   ),
@@ -474,15 +447,14 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
               ),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           Text(
             'Choose Identity Color',
             style: TextStyle(
                 fontFamily: 'Nunito',
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: NewPalette.surfaceMuted,
-                letterSpacing: 0.3),
+                color: NewPalette.surfaceMuted),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -494,14 +466,14 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
                 onTap: () => setState(() => _selectedColorValue = _colors[i]),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  margin: const EdgeInsets.only(right: 14),
-                  width: 32,
+                  margin: const EdgeInsets.only(right: 12),
+                  width: 30,
                   decoration: BoxDecoration(
                     color: Color(_colors[i]),
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: _selectedColorValue == _colors[i]
-                          ? NewPalette.white
+                          ? NewPalette.primary
                           : Colors.transparent,
                       width: 2.5,
                     ),
@@ -510,25 +482,24 @@ class _CreateCommunityModalState extends ConsumerState<_CreateCommunityModal> {
               ),
             ),
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 28),
           GestureDetector(
             onTap: _submit,
             child: Container(
               width: double.infinity,
-              height: 48,
+              height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: NewPalette.primary,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                'Establish Community',
+                'Create Community',
                 style: TextStyle(
                     fontFamily: 'Nunito',
                     color: NewPalette.background,
                     fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    letterSpacing: 0.1),
+                    fontSize: 14),
               ),
             ),
           ),
@@ -547,7 +518,6 @@ class _CommunityCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     NewPalette.sync(context);
     final String communityId = data['id'] as String;
-    final color = Color(data['color'] as int);
 
     final joinedAsync = ref.watch(joinedCommunitiesProvider);
     final isJoined = joinedAsync.valueOrNull?.contains(communityId) ?? false;
@@ -559,113 +529,72 @@ class _CommunityCard extends ConsumerWidget {
         ? '${(realMembers / 1000).toStringAsFixed(1)}k'
         : '$realMembers';
 
-    // Safe extraction fallback mechanism mapping keys regardless of document schemas
     final String badgeIcon =
         data['icon'] as String? ?? data['emoji'] as String? ?? '🫧';
 
     return GestureDetector(
       onTap: () => context.push('/community/$communityId'),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+      child: Container(
         decoration: BoxDecoration(
-          color: isJoined
-              ? color.withOpacity(0.06)
-              : NewPalette.white.withOpacity(0.02),
-          borderRadius: BorderRadius.circular(24),
+          color: NewPalette.background,
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isJoined
-                ? color.withOpacity(0.35)
-                : NewPalette.white.withOpacity(0.06),
-            width: isJoined ? 1.5 : 1.0,
+            color: isJoined ? NewPalette.primary : NewPalette.border,
+            width: isJoined ? 1.4 : 1.0,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: NewPalette.primarySoft,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: NewPalette.border),
+                  ),
+                  child: Center(
+                    child: Text(
+                      badgeIcon,
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_outward_rounded,
+                  size: 16,
+                  color: NewPalette.surfaceMuted,
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              data['name'] as String? ?? '',
+              style: TextStyle(
+                fontFamily: 'Nunito',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: NewPalette.white,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '$membersStr members',
+              style: TextStyle(
+                fontFamily: 'Nunito',
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: NewPalette.surfaceMuted,
+              ),
             ),
           ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Premium Glass Token Badge Icon Component
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.10),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: color.withOpacity(0.18),
-                    width: 1.0,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    badgeIcon, // FIXED: Now references the sanitized live badge emoji variable safely
-                    style: const TextStyle(fontSize: 20),
-                  ),
-                ),
-              ),
-
-              const Spacer(),
-
-              // Typography Hierarchy Content Matrix
-              Text(
-                data['name'] as String? ?? '',
-                style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w600,
-                  color: NewPalette.white,
-                  letterSpacing: -0.2,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 3),
-
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isJoined
-                          ? NewPalette.primary
-                          : color.withOpacity(0.6),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    membersStr,
-                    style: TextStyle(
-                      fontFamily: 'Nunito',
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: isJoined ? NewPalette.primary : NewPalette.white,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'whisperers',
-                    style: TextStyle(
-                      fontFamily: 'Nunito',
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: NewPalette.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
         ),
       ),
     );

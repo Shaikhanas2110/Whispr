@@ -9,16 +9,14 @@ class NewPalette {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => isDark ? const Color(0xFF8C97B8) : Colors.red;
-  static Color get background =>
-      isDark ? const Color(0xFF0D0D10) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF8E8E8E);
-  static Color get cardBg => surfaceMuted.withOpacity(0.12);
-  static Color get border => surfaceMuted.withOpacity(0.25);
-  static Color get primarySoft => primary.withOpacity(0.15);
-  static Color get textMuted => surfaceMuted.withOpacity(0.7);
+  static Color get primary => const Color(0xFF1C1C1F);
+  static Color get background => const Color(0xFFFFFFFF);
+  static Color get white => const Color(0xFF1C1C1F);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
+  static Color get cardBg => const Color(0xFFFFFFFF);
+  static Color get border => const Color(0xFFE5E7EB);
+  static Color get primarySoft => const Color(0xFFF3F4F6);
+  static Color get textMuted => const Color(0xFF9CA3AF);
 }
 
 class HomeShell extends ConsumerWidget {
@@ -60,18 +58,11 @@ class _BottomBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: NewPalette.background,
-        border: Border(top: BorderSide(color: NewPalette.border, width: 1.5)),
-        boxShadow: [
-          BoxShadow(
-            color: NewPalette.primary.withOpacity(0.04),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        border: Border(top: BorderSide(color: NewPalette.border, width: 1)),
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
               _NavItem(
@@ -163,29 +154,28 @@ class _NavItem extends StatelessWidget {
               children: [
                 Icon(
                   isActive ? icon : inactiveIcon,
-                  size: 22,
+                  size: 20,
                   color: isActive ? NewPalette.primary : NewPalette.textMuted,
                 ),
                 if (badge > 0)
                   Positioned(
-                    top: -2,
-                    right: 4,
+                    top: -3,
+                    right: -6,
                     child: Container(
-                      padding: const EdgeInsets.all(3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: NewPalette.primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: NewPalette.background, width: 1.5),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       constraints:
-                          const BoxConstraints(minWidth: 16, minHeight: 16),
+                          const BoxConstraints(minWidth: 14, minHeight: 14),
                       child: Text(
                         badge > 9 ? '9+' : '$badge',
-                        style: TextStyle(
-                          fontSize: 9,
-                          color: NewPalette.background,
-                          fontWeight: FontWeight.w600,
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -193,16 +183,25 @@ class _NavItem extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 220),
+            const SizedBox(height: 4),
+            Text(
+              label,
               style: TextStyle(
                 fontFamily: 'Nunito',
-                fontSize: 10,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                fontSize: 11,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                 color: isActive ? NewPalette.primary : NewPalette.textMuted,
               ),
-              child: Text(label),
+            ),
+            const SizedBox(height: 3),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 2,
+              width: isActive ? 16 : 0,
+              decoration: BoxDecoration(
+                color: isActive ? NewPalette.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(1),
+              ),
             ),
           ],
         ),

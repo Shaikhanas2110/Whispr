@@ -12,34 +12,27 @@ import 'package:giphy_get/giphy_get.dart';
 import 'package:video_player/video_player.dart';
 import 'package:whispr/features/community/data/community_service.dart';
 import '../../post/data/post_service.dart';
+import '../../post/data/moderation_service.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/w_avatar.dart';
 
-// ---------------------------------------------------------------------------
-// Palette (unchanged)
-// ---------------------------------------------------------------------------
 class NewPalette {
   static bool isDark = true;
   static void sync(BuildContext context) {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => isDark ? const Color(0xFF8C97B8) : Colors.red;
-  static Color get background =>
-      isDark ? const Color(0xFF0D0D10) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFFB5B5B5);
+  static Color get primary => const Color(0xFF1C1C1F);
+  static Color get background => const Color(0xFFFFFFFF);
+  static Color get white => const Color(0xFF1C1C1F);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
 
-  static Color get cardBg => surfaceMuted.withOpacity(0.12);
-  static Color get border => surfaceMuted.withOpacity(0.25);
-  static Color get primarySoft => primary.withOpacity(0.15);
-  static Color get textMuted => surfaceMuted.withOpacity(0.7);
+  static Color get cardBg => const Color(0xFFFFFFFF);
+  static Color get border => const Color(0xFFE5E7EB);
+  static Color get primarySoft => const Color(0xFFF3F4F6);
+  static Color get textMuted => const Color(0xFF9CA3AF);
 }
 
-// ---------------------------------------------------------------------------
-// CreatePostScreen
-// ---------------------------------------------------------------------------
 class CreatePostScreen extends ConsumerStatefulWidget {
   final String? initialCommunityId;
 
@@ -54,15 +47,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   File? _image;
   Uint8List? _webImage;
-  String? _gifUrl; // <-- NEW: selected GIF URL
-  File? _video; // <-- NEW: selected video file
-  Uint8List? _webVideo; // <-- NEW: selected video bytes on web
+  String? _gifUrl;
+  File? _video;
+  Uint8List? _webVideo;
   VideoPlayerController? _videoPreviewCtrl;
 
   late String _communityId;
   late String _communityName;
   bool _posting = false;
-  double? _videoProgress; // 0.0–1.0 while compressing/uploading a video
+  double? _videoProgress;
 
   @override
   void initState() {
@@ -99,7 +92,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           final bytes = await xFile.readAsBytes();
           setState(() {
             _webImage = bytes;
-            _gifUrl = null; // clear GIF if user switches to image
+            _gifUrl = null;
             _video = null;
             _webVideo = null;
           });
@@ -203,6 +196,46 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     });
   }
 
+  void _showBlockedDialog(ModerationResult result) {
+    final unavailable = result.serviceUnavailable;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: NewPalette.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: NewPalette.border),
+        ),
+        title: Text(
+          unavailable ? 'Couldn\'t check your post' : 'Post not allowed',
+          style: TextStyle(
+              fontFamily: 'Nunito',
+              fontWeight: FontWeight.w700,
+              color: NewPalette.white),
+        ),
+        content: Text(
+          unavailable
+              ? 'We couldn\'t verify your post right now. Please try again in a moment.'
+              : 'Your post looks harmful or hurtful to others, so it can\'t be shared. Try rewording it and post again.',
+          style: TextStyle(
+              fontFamily: 'Nunito',
+              color: NewPalette.surfaceMuted,
+              height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('Edit post',
+                style: TextStyle(
+                    fontFamily: 'Nunito',
+                    fontWeight: FontWeight.w700,
+                    color: NewPalette.primary)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _post() async {
     final text = _ctrl.text.trim();
     setState(() {
@@ -210,6 +243,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       _videoProgress = (_video != null || _webVideo != null) ? 0.0 : null;
     });
     try {
+      final moderation = await ref.read(moderationServiceProvider).check(text);
+      if (!moderation.allowed) {
+        if (mounted) {
+          setState(() {
+            _posting = false;
+            _videoProgress = null;
+          });
+          _showBlockedDialog(moderation);
+        }
+        return;
+      }
+
       final user = await ref.read(authServiceProvider).signInAnonymously();
       await ref.read(postServiceProvider).createPost(
             author: user,
@@ -218,7 +263,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             communityName: _communityName,
             imageFile: _image,
             webImage: _webImage,
-            gifUrl: _gifUrl, // <-- pass GIF URL through
+            gifUrl: _gifUrl,
             videoFile: _video,
             webVideo: _webVideo,
             onVideoProgress: (p) {
@@ -229,17 +274,16 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         context.pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Row(
-              children: [
-                Text('🫧 ', style: TextStyle(fontSize: 16)),
-                Text('Your post is live!',
-                    style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w700,
-                        color: NewPalette.background)),
-              ],
-            ),
+            content: const Text('Your post is live!',
+                style: TextStyle(
+                    fontFamily: 'Nunito',
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white)),
             backgroundColor: NewPalette.primary,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
         );
       }
@@ -276,8 +320,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: NewPalette.cardBg,
-                shape: BoxShape.circle,
+                color: NewPalette.background,
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: NewPalette.border),
               ),
               child:
@@ -286,37 +330,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           ),
         ),
         titleSpacing: 0,
-        title: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RichText(
-                  text: TextSpan(
-                    text: 'N',
-                    style: TextStyle(
-                      fontFamily: 'Nunito',
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: NewPalette.primary,
-                      letterSpacing: -0.3,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: 'ew Post',
-                        style: TextStyle(
-                          color: NewPalette.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
+        title: Text(
+          'New Post',
+          style: TextStyle(
+            fontFamily: 'Nunito',
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: NewPalette.white,
+          ),
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
@@ -324,17 +345,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
+            padding: const EdgeInsets.only(right: 16, top: 12, bottom: 12),
             child: GestureDetector(
               onTap: canPost ? _post : null,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: canPost ? NewPalette.primary : NewPalette.primarySoft,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: canPost ? Colors.transparent : NewPalette.border,
                     width: 1,
@@ -346,14 +365,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               SizedBox(
-                                width: 16,
-                                height: 16,
+                                width: 14,
+                                height: 14,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                   value: _videoProgress! > 0
                                       ? _videoProgress
                                       : null,
-                                  color: NewPalette.background,
+                                  color: Colors.white,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -361,33 +380,30 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                 _videoProgress! < 1.0
                                     ? '${(_videoProgress! * 100).clamp(0, 99).toStringAsFixed(0)}%'
                                     : 'Posting',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontFamily: 'Nunito',
-                                  color: NewPalette.background,
+                                  color: Colors.white,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                 ),
                               ),
                             ],
                           )
-                        : SizedBox(
-                            width: 16,
-                            height: 16,
+                        : const SizedBox(
+                            width: 14,
+                            height: 14,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: NewPalette.background,
+                              color: Colors.white,
                             ),
                           ))
                     : Text(
                         'Post',
                         style: TextStyle(
                           fontFamily: 'Nunito',
-                          color: canPost
-                              ? NewPalette.background
-                              : NewPalette.white.withOpacity(0.3),
+                          color: canPost ? Colors.white : NewPalette.textMuted,
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          letterSpacing: 0.2,
                         ),
                       ),
               ),
@@ -409,66 +425,53 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       error: (_, __) => const SizedBox.shrink(),
                       data: (user) {
                         if (user == null) return const SizedBox.shrink();
-                        return Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: NewPalette.primary.withOpacity(0.4),
-                                    width: 1.5),
-                              ),
-                              child: WAvatar(
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: NewPalette.background,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: NewPalette.border),
+                          ),
+                          child: Row(
+                            children: [
+                              WAvatar(
                                 pseudonym: user.pseudonym,
                                 colorIndex: user.avatarColorIndex,
-                                size: 40,
+                                size: 36,
                                 showRing: false,
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user.pseudonym,
-                                  style: TextStyle(
-                                    fontFamily: 'Nunito',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: NewPalette.white,
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user.pseudonym,
+                                    style: TextStyle(
+                                      fontFamily: 'Nunito',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: NewPalette.white,
+                                    ),
                                   ),
-                                ),
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: NewPalette.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      'Posting anonymously',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: NewPalette.textMuted),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Posting anonymously',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: NewPalette.surfaceMuted),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         );
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: _ctrl,
                       maxLines: null,
-                      minLines: 7,
+                      minLines: 6,
                       inputFormatters: [ByteLengthLimitingFormatter(_maxLen)],
                       buildCounter: (_,
                               {required currentLength,
@@ -477,42 +480,39 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                           null,
                       onChanged: (_) => setState(() {}),
                       style: TextStyle(
-                          fontSize: 15, color: NewPalette.white, height: 1.6),
+                          fontSize: 14, color: NewPalette.white, height: 1.5),
                       decoration: InputDecoration(
                         hintText:
-                            "What's on your mind?\nBe honest. Be free. Be anonymous.",
+                            "What's on your mind? Be honest. Be free. Be anonymous.",
                         hintStyle: TextStyle(
-                            color: NewPalette.textMuted,
-                            height: 1.6,
+                            color: NewPalette.surfaceMuted,
+                            height: 1.5,
                             fontSize: 14),
                         filled: true,
-                        fillColor: NewPalette.cardBg,
+                        fillColor: NewPalette.background,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(10),
                           borderSide: BorderSide(color: NewPalette.border),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(10),
                           borderSide: BorderSide(color: NewPalette.border),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(10),
                           borderSide:
-                              BorderSide(color: NewPalette.primary, width: 1.5),
+                              BorderSide(color: NewPalette.primary, width: 1.2),
                         ),
-                        contentPadding: const EdgeInsets.all(16),
+                        contentPadding: const EdgeInsets.all(14),
                       ),
                     ),
-
-                    // ── Media preview (image OR gif OR video) ─────────────
                     if (_hasMedia) ...[
                       const SizedBox(height: 12),
                       Stack(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                             child: (_video != null || _webVideo != null)
-                                // Local video — preview with VideoPlayer
                                 ? SizedBox(
                                     width: double.infinity,
                                     height: 200,
@@ -531,7 +531,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                             ),
                                           )
                                         : Container(
-                                            color: NewPalette.cardBg,
+                                            color: NewPalette.primarySoft,
                                             child: Center(
                                                 child:
                                                     CircularProgressIndicator(
@@ -540,7 +540,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                           ),
                                   )
                                 : _gifUrl != null
-                                    // GIF from Tenor — render with CachedNetworkImage
                                     ? CachedNetworkImage(
                                         imageUrl: _gifUrl!,
                                         width: double.infinity,
@@ -548,7 +547,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                         fit: BoxFit.cover,
                                         placeholder: (_, __) => Container(
                                             height: 200,
-                                            color: NewPalette.cardBg,
+                                            color: NewPalette.primarySoft,
                                             child: Center(
                                                 child:
                                                     CircularProgressIndicator(
@@ -556,7 +555,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                                             .primary))),
                                         errorWidget: (_, __, ___) => Container(
                                             height: 200,
-                                            color: NewPalette.cardBg),
+                                            color: NewPalette.primarySoft),
                                       )
                                     : kIsWeb
                                         ? Image.memory(_webImage!,
@@ -568,7 +567,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                             height: 200,
                                             fit: BoxFit.cover),
                           ),
-                          // GIF badge
                           if (_gifUrl != null)
                             Positioned(
                               bottom: 8,
@@ -577,19 +575,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.6),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: NewPalette.primary),
+                                  color: Colors.black.withOpacity(0.65),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: Colors.white),
                                 ),
-                                child: Text('GIF',
+                                child: const Text('GIF',
                                     style: TextStyle(
-                                        color: NewPalette.primary,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
                                         fontFamily: 'Nunito')),
                               ),
                             ),
-                          // Video badge
                           if (_video != null || _webVideo != null)
                             Positioned(
                               bottom: 8,
@@ -598,33 +595,32 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.6),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: NewPalette.primary),
+                                  color: Colors.black.withOpacity(0.65),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: Colors.white),
                                 ),
-                                child: Row(
+                                child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(Icons.play_arrow_rounded,
-                                        size: 12, color: NewPalette.primary),
+                                        size: 12, color: Colors.white),
                                     Text('VIDEO',
                                         style: TextStyle(
-                                            color: NewPalette.primary,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w700,
                                             fontFamily: 'Nunito')),
                                   ],
                                 ),
                               ),
                             ),
-                          // Remove button
                           Positioned(
                             top: 8,
                             right: 8,
                             child: GestureDetector(
                               onTap: _clearMedia,
                               child: Container(
-                                padding: const EdgeInsets.all(6),
+                                padding: const EdgeInsets.all(5),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: Colors.black.withOpacity(0.65),
@@ -637,20 +633,19 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         ],
                       ),
                     ],
-
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     Text(
-                      'Choose community',
+                      'Choose Community',
                       style: TextStyle(
                           fontFamily: 'Nunito',
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: NewPalette.white),
+                          color: NewPalette.surfaceMuted),
                     ),
                     const SizedBox(height: 10),
                     ref.watch(communitiesStreamProvider).when(
                           loading: () => SizedBox(
-                            height: 44,
+                            height: 38,
                             child: Center(
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: NewPalette.primary)),
@@ -679,43 +674,40 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                               });
                             }
                             return SizedBox(
-                              height: 44,
+                              height: 38,
                               child: ListView.builder(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: liveCommunities.length,
                                 itemBuilder: (ctx, i) {
                                   final c = liveCommunities[i];
                                   final isSelected = _communityId == c['id'];
-                                  final color = Color(c['color'] as int);
 
                                   return GestureDetector(
                                     onTap: () => setState(() {
                                       _communityId = c['id'] as String;
                                       _communityName = c['name'] as String;
                                     }),
-                                    child: AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 200),
+                                    child: Container(
                                       margin: const EdgeInsets.only(right: 8),
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 8),
+                                          horizontal: 12, vertical: 6),
                                       decoration: BoxDecoration(
                                         color: isSelected
-                                            ? color.withOpacity(0.15)
-                                            : NewPalette.cardBg,
-                                        borderRadius: BorderRadius.circular(12),
+                                            ? NewPalette.primarySoft
+                                            : NewPalette.background,
+                                        borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
                                           color: isSelected
-                                              ? color
+                                              ? NewPalette.primary
                                               : NewPalette.border,
-                                          width: isSelected ? 1.5 : 1,
+                                          width: isSelected ? 1.4 : 1,
                                         ),
                                       ),
                                       child: Row(
                                         children: [
                                           Text(c['icon'] as String,
                                               style: const TextStyle(
-                                                  fontSize: 14)),
+                                                  fontSize: 13)),
                                           const SizedBox(width: 6),
                                           Text(
                                             c['name'] as String,
@@ -723,10 +715,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                               fontFamily: 'Nunito',
                                               fontSize: 12,
                                               color: isSelected
-                                                  ? color
-                                                  : NewPalette.textMuted,
+                                                  ? NewPalette.white
+                                                  : NewPalette.surfaceMuted,
                                               fontWeight: isSelected
-                                                  ? FontWeight.w600
+                                                  ? FontWeight.w700
                                                   : FontWeight.w500,
                                             ),
                                           ),
@@ -744,33 +736,40 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               ),
             ),
 
-            // ── Bottom toolbar ────────────────────────────────────────────
+            // Bottom toolbar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
                 color: NewPalette.background,
                 border: Border(top: BorderSide(color: NewPalette.border)),
               ),
               child: Row(
                 children: [
-                  _ToolBtn(emoji: '🖼️', label: 'Image', onTap: _pickImage),
+                  _ToolBtn(
+                      icon: Icons.image_outlined,
+                      label: 'Image',
+                      onTap: _pickImage),
                   const SizedBox(width: 8),
                   _ToolBtn(
-                      emoji: '🎬', label: 'Video', onTap: _pickVideo), // NEW
+                      icon: Icons.videocam_outlined,
+                      label: 'Video',
+                      onTap: _pickVideo),
                   const SizedBox(width: 8),
-                  _ToolBtn(emoji: '🎞️', label: 'GIF', onTap: _pickGif), // NEW
-
+                  _ToolBtn(
+                      icon: Icons.gif_box_outlined,
+                      label: 'GIF',
+                      onTap: _pickGif),
                   const Spacer(),
                   SizedBox(
-                    width: 36,
-                    height: 36,
+                    width: 32,
+                    height: 32,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
                         CircularProgressIndicator(
                           value: (utf8.encode(_ctrl.text).length / _maxLen)
                               .clamp(0.0, 1.0),
-                          strokeWidth: 3,
+                          strokeWidth: 2.5,
                           backgroundColor: NewPalette.border,
                           color: _remaining < 50
                               ? _counterColor
@@ -782,7 +781,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                             style: TextStyle(
                                 fontSize: 9,
                                 color: _counterColor,
-                                fontWeight: FontWeight.w600),
+                                fontWeight: FontWeight.w700),
                           ),
                       ],
                     ),
@@ -805,11 +804,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 }
 
 class _ToolBtn extends StatelessWidget {
-  final String emoji;
+  final IconData icon;
   final String label;
   final VoidCallback onTap;
   const _ToolBtn(
-      {required this.emoji, required this.label, required this.onTap});
+      {required this.icon, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -817,22 +816,22 @@ class _ToolBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: NewPalette.cardBg,
-          borderRadius: BorderRadius.circular(12),
+          color: NewPalette.background,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: NewPalette.border),
         ),
         child: Row(
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 14)),
+            Icon(icon, size: 16, color: NewPalette.white),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                   fontFamily: 'Nunito',
                   fontSize: 12,
-                  color: NewPalette.textMuted,
+                  color: NewPalette.white,
                   fontWeight: FontWeight.w600),
             ),
           ],

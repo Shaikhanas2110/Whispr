@@ -15,13 +15,13 @@ class NewPalette {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => isDark ? const Color(0xFF8C97B8) : Colors.red;
-  static Color get background =>
-      isDark ? const Color(0xFF0D0D10) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1F);
-
-  static Color get textMuted => white.withOpacity(0.7);
+  static Color get primary => const Color(0xFF1C1C1F);
+  static Color get background => const Color(0xFF000000);
+  static Color get white => const Color(0xFFFFFFFF);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
+  static Color get border => const Color(0xFF27272A);
+  static Color get primarySoft => const Color(0xFF18181B);
+  static Color get textMuted => const Color(0xFFA1A1AA);
 }
 
 class ReelsState {
@@ -132,9 +132,6 @@ final reelsProvider =
   return ReelsNotifier(ref.read(postServiceProvider));
 });
 
-// ---------------------------------------------------------------------------
-// ReelsScreen
-// ---------------------------------------------------------------------------
 class ReelsScreen extends ConsumerStatefulWidget {
   const ReelsScreen({super.key});
 
@@ -146,13 +143,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
   final _pageCtrl = PageController();
   int _currentPage = 0;
 
-  // Shared controller cache for the whole feed — survives across page
-  // changes so preloaded reels don't get thrown away on every rebuild.
   final ReelVideoCache _videoCache = ReelVideoCache();
 
-  // How many reels ahead of the current one to keep preloaded. 2 mirrors
-  // Instagram's behavior closely without preloading too aggressively on
-  // slow connections.
   static const int _preloadAhead = 2;
   static const int _keepBehind = 1;
 
@@ -173,9 +165,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
     _updatePreloadWindow(index, posts);
   }
 
-  /// Preloads the next [_preloadAhead] reels and frees controllers outside
-  /// the [_keepBehind, index + _preloadAhead] window so the cache doesn't
-  /// grow unbounded as the user scrolls through a long session.
   void _updatePreloadWindow(int index, List<WPost> posts) {
     if (posts.isEmpty) return;
 
@@ -184,7 +173,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
       if (i < 0 || i >= posts.length) continue;
       keepIds.add(posts[i].id);
       if (i >= index) {
-        // Preload current + upcoming reels.
         _videoCache.preload(posts[i]);
       }
     }
@@ -196,10 +184,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
     NewPalette.sync(context);
     final state = ref.watch(reelsProvider);
 
-    // Whenever the post list changes (initial load, live updates, loadMore),
-    // re-run the preload window so newly-arrived reels at the front/back
-    // get preloaded too. Guarded by a cheap signature so this doesn't fire
-    // redundantly on every rebuild.
     final signature = state.posts.map((p) => p.id).join(',');
     if (signature != _lastPreloadedPostsSignature) {
       _lastPreloadedPostsSignature = signature;
@@ -215,8 +199,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
         body: Stack(
           children: [
             if (state.isLoading)
-              Center(
-                child: CircularProgressIndicator(color: NewPalette.primary),
+              const Center(
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
               )
             else if (state.error != null)
               _ReelsErrorState(
@@ -227,8 +214,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
               const _EmptyReels()
             else
               RefreshIndicator(
-                color: NewPalette.primary,
-                backgroundColor: NewPalette.background,
+                color: Colors.white,
+                backgroundColor: NewPalette.primarySoft,
                 onRefresh: () => ref.read(reelsProvider.notifier).refresh(),
                 child: PageView.builder(
                   controller: _pageCtrl,
@@ -247,11 +234,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
                 ),
               ),
 
-            // Top bar
+            // Top Bar
             SafeArea(
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   children: [
                     Semantics(
@@ -262,22 +249,24 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.35),
-                            shape: BoxShape.circle,
+                            color: Colors.black.withOpacity(0.55),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: Colors.white.withOpacity(0.18)),
                           ),
-                          child: Icon(Icons.arrow_back_rounded,
-                              color: NewPalette.white, size: 20),
+                          child: const Icon(Icons.arrow_back_rounded,
+                              color: Colors.white, size: 18),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Text(
+                    const SizedBox(width: 12),
+                    const Text(
                       'Sparks',
                       style: TextStyle(
                         fontFamily: 'Nunito',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: NewPalette.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -311,19 +300,28 @@ class _ReelsErrorState extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline_rounded,
-                  color: Colors.redAccent, size: 40),
-              const SizedBox(height: 14),
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
+                ),
+                child: const Icon(Icons.error_outline_rounded,
+                    color: Colors.redAccent, size: 28),
+              ),
+              const SizedBox(height: 16),
               Text(
                 _looksLikeMissingIndex
                     ? 'Firestore needs an index for this query'
                     : 'Could not load reels',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontFamily: 'Nunito',
                   fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: NewPalette.white,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
               const SizedBox(height: 8),
@@ -332,9 +330,9 @@ class _ReelsErrorState extends StatelessWidget {
                     ? 'Open the debug console — Firestore prints a direct link to auto-create the missing index (status + hasVideo + createdAt).'
                     : message,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: NewPalette.textMuted),
+                style: TextStyle(fontSize: 12.5, color: NewPalette.textMuted),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               Semantics(
                 label: "RetryButton",
                 child: GestureDetector(
@@ -343,15 +341,16 @@ class _ReelsErrorState extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
                     decoration: BoxDecoration(
-                      color: NewPalette.primary,
-                      borderRadius: BorderRadius.circular(10),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text(
+                    child: const Text(
                       'Retry',
                       style: TextStyle(
                         fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w600,
-                        color: NewPalette.background,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black,
+                        fontSize: 13,
                       ),
                     ),
                   ),
@@ -377,21 +376,31 @@ class _EmptyReels extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('', style: TextStyle(fontSize: 48)),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: NewPalette.primarySoft,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: NewPalette.border),
+              ),
+              child: const Icon(Icons.videocam_off_outlined,
+                  size: 28, color: Colors.white70),
+            ),
             const SizedBox(height: 16),
-            Text(
+            const Text(
               'No sparks yet',
               style: TextStyle(
                 fontFamily: 'Nunito',
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: NewPalette.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               'Post a video to start the feed!',
-              style: TextStyle(fontSize: 13, color: NewPalette.textMuted),
+              style: TextStyle(fontSize: 12.5, color: NewPalette.textMuted),
             ),
           ],
         ),

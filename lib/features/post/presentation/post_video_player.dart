@@ -2,19 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-/// Inline, tap-to-play video player used for post media (feed card + detail
-/// screen).
-///
-/// Performance notes:
-/// - The underlying [VideoPlayerController] is only created once the widget
-///   actually scrolls into view (via [VisibilityDetector]), not the instant
-///   the feed builds the card. This stops a long feed from opening dozens of
-///   simultaneous network video buffers at once, which is what was causing
-///   the jank/lag.
-/// - When the widget scrolls mostly out of view it's paused (not disposed),
-///   so scrolling back to it doesn't have to re-buffer from scratch.
-/// - The controller is fully disposed when the widget itself is removed
-///   from the tree (e.g. the card is unmounted).
 class PostVideoPlayer extends StatefulWidget {
   final String videoUrl;
   final double height;
@@ -24,7 +11,7 @@ class PostVideoPlayer extends StatefulWidget {
     super.key,
     required this.videoUrl,
     this.height = 220,
-    this.borderRadius = const BorderRadius.all(Radius.circular(16)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
   });
 
   @override
@@ -41,8 +28,6 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
   bool _failed = false;
   bool _everVisible = false;
 
-  // Keep state alive briefly so fast scroll-past-and-back doesn't thrash,
-  // but we still gate actual network/controller work on visibility.
   @override
   bool get wantKeepAlive => true;
 
@@ -54,7 +39,7 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
           VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
       await controller.initialize();
       controller.setLooping(true);
-      controller.setVolume(0); // start muted, like most social feeds
+      controller.setVolume(0);
       if (!mounted) {
         controller.dispose();
         return;
@@ -78,11 +63,8 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
     final visibleFraction = info.visibleFraction;
     if (visibleFraction > 0.4) {
       _everVisible = true;
-      // Scrolled into view — load it if we haven't yet.
       _ensureInitialized();
     } else {
-      // Scrolled mostly out of view — pause playback to free up CPU/network,
-      // but keep the buffered controller around for a quick resume.
       final c = _controller;
       if (c != null && c.value.isPlaying) {
         c.pause();
@@ -122,7 +104,7 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // required by AutomaticKeepAliveClientMixin
+    super.build(context);
 
     return VisibilityDetector(
       key: ValueKey('post-video-${widget.videoUrl}'),
@@ -136,34 +118,36 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
       return Container(
         height: widget.height,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.06),
+          color: const Color(0xFFF3F4F6),
           borderRadius: widget.borderRadius,
+          border: Border.all(color: const Color(0xFFE5E7EB)),
         ),
-        child: Center(
-          child: Icon(Icons.error_outline_rounded,
-              color: Colors.white.withOpacity(0.45)),
+        child: const Center(
+          child: Icon(Icons.error_outline_rounded, color: Color(0xFF9CA3AF)),
         ),
       );
     }
 
     if (!_initialized || _controller == null) {
-      // Lightweight placeholder — no network/decoder work happens until
-      // this card is actually visible.
       return Container(
         height: widget.height,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.06),
+          color: const Color(0xFFF3F4F6),
           borderRadius: widget.borderRadius,
+          border: Border.all(color: const Color(0xFFE5E7EB)),
         ),
         child: Center(
           child: _everVisible
               ? const SizedBox(
                   width: 24,
                   height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFF1C1C1F),
+                  ),
                 )
-              : Icon(Icons.play_circle_outline_rounded,
-                  color: Colors.white.withOpacity(0.45), size: 36),
+              : const Icon(Icons.play_arrow_rounded,
+                  color: Color(0xFF6B7280), size: 32),
         ),
       );
     }
@@ -176,7 +160,10 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
         child: Container(
           height: widget.height,
           width: double.infinity,
-          color: Colors.black,
+          decoration: BoxDecoration(
+            color: Colors.black,
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+          ),
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -190,14 +177,14 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
               ),
               if (!_isPlaying)
                 Container(
-                  width: 56,
-                  height: 56,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.black.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.black.withOpacity(0.6),
                   ),
                   child: const Icon(Icons.play_arrow_rounded,
-                      color: Colors.white, size: 32),
+                      color: Colors.white, size: 28),
                 ),
               Positioned(
                 bottom: 8,
@@ -207,15 +194,15 @@ class _PostVideoPlayerState extends State<PostVideoPlayer>
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.black.withOpacity(0.55),
+                      borderRadius: BorderRadius.circular(6),
+                      color: Colors.black.withOpacity(0.6),
                     ),
                     child: Icon(
                       _isMuted
                           ? Icons.volume_off_rounded
                           : Icons.volume_up_rounded,
                       color: Colors.white,
-                      size: 16,
+                      size: 15,
                     ),
                   ),
                 ),

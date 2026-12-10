@@ -12,17 +12,15 @@ class NewPalette {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => isDark ? const Color(0xFF8C97B8) : Colors.red;
-  static Color get background =>
-      isDark ? const Color(0xFF0D0D10) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF8E8E8E);
+  static Color get primary => const Color(0xFF1C1C1F);
+  static Color get background => const Color(0xFFFFFFFF);
+  static Color get white => const Color(0xFF1C1C1F);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
 
-  static Color get cardBg => surfaceMuted.withOpacity(0.12);
-  static Color get border => surfaceMuted.withOpacity(0.25);
-  static Color get primarySoft => primary.withOpacity(0.15);
-  static Color get textMuted => surfaceMuted.withOpacity(0.7);
+  static Color get cardBg => const Color(0xFFFFFFFF);
+  static Color get border => const Color(0xFFE5E7EB);
+  static Color get primarySoft => const Color(0xFFF3F4F6);
+  static Color get textMuted => const Color(0xFF6B7280);
 }
 
 class FeedScreen extends ConsumerStatefulWidget {
@@ -55,8 +53,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: NewPalette.background,
-      shape: Border(
-        top: BorderSide(color: NewPalette.border, width: 1.5),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
@@ -82,7 +80,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: NewPalette.primarySoft,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: NewPalette.border),
                   ),
                   child: Icon(Icons.filter_list_rounded,
                       color: NewPalette.primary, size: 18),
@@ -114,10 +113,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(12),
-                      border:
-                          Border.all(color: color.withOpacity(0.3), width: 1.5),
+                      color: NewPalette.primarySoft,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: NewPalette.border, width: 1),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -130,7 +128,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
                           style: TextStyle(
                             fontFamily: 'Nunito',
                             fontSize: 13,
-                            color: color,
+                            color: NewPalette.white,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -200,7 +198,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
                             fontFamily: 'Nunito',
                             fontSize: 7.5,
                             fontWeight: FontWeight.w600,
-                            color: NewPalette.white.withValues(alpha: 0.35),
+                            color: NewPalette.textMuted,
                             letterSpacing: 1.8,
                             height: 0.9,
                           ),
@@ -215,46 +213,48 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
                   onTap: _openSearch,
                   child: Container(
                     margin: const EdgeInsets.only(right: 6),
-                    width: 40,
-                    height: 40,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: NewPalette.cardBg,
-                      borderRadius: BorderRadius.circular(12),
+                      color: NewPalette.background,
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: NewPalette.border),
                     ),
-                    child: Icon(Icons.search, color: NewPalette.white),
+                    child:
+                        Icon(Icons.search, color: NewPalette.white, size: 18),
                   ),
                 ),
                 GestureDetector(
                   onTap: _openFilter,
                   child: Container(
-                    margin: const EdgeInsets.only(right: 14),
-                    padding: const EdgeInsets.all(9),
+                    margin: const EdgeInsets.only(right: 8),
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: NewPalette.cardBg,
-                      borderRadius: BorderRadius.circular(12),
+                      color: NewPalette.background,
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: NewPalette.border),
                     ),
                     child: Icon(Icons.tune_rounded,
-                        color: NewPalette.white, size: 20),
+                        color: NewPalette.white, size: 18),
                   ),
                 ),
                 GestureDetector(
                   onTap: () => context.push('/create'),
                   child: Container(
-                    margin: const EdgeInsets.only(right: 14),
-                    padding: const EdgeInsets.all(9),
+                    margin: const EdgeInsets.only(right: 16),
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: NewPalette.cardBg,
-                      borderRadius: BorderRadius.circular(12),
+                      color: NewPalette.background,
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: NewPalette.border),
                     ),
-                    child: Icon(Icons.add, color: NewPalette.white, size: 20),
+                    child: Icon(Icons.add, color: NewPalette.white, size: 18),
                   ),
                 ),
               ],
             ),
-
             SliverPersistentHeader(
               pinned: true,
               delegate: _SliverTabBarDelegate(
@@ -264,7 +264,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(height: 1, color: NewPalette.border),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 8),
                       TabBar(
                         controller: _tab,
                         tabs: _labels
@@ -272,33 +272,32 @@ class _FeedScreenState extends ConsumerState<FeedScreen>
                                 child: Text(t,
                                     style: const TextStyle(fontSize: 13))))
                             .toList(),
-                        labelColor: NewPalette.primary,
+                        labelColor: NewPalette.white,
                         unselectedLabelColor: NewPalette.textMuted,
                         labelStyle: const TextStyle(
-                            fontFamily: 'Nunito', fontWeight: FontWeight.w600),
+                            fontFamily: 'Nunito', fontWeight: FontWeight.w700),
                         unselectedLabelStyle: const TextStyle(
                             fontFamily: 'Nunito', fontWeight: FontWeight.w500),
                         indicator: BoxDecoration(
                           color: NewPalette.primarySoft,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: NewPalette.primary.withOpacity(0.3),
-                              width: 1),
+                          borderRadius: BorderRadius.circular(8),
+                          border:
+                              Border.all(color: NewPalette.border, width: 1),
                         ),
                         indicatorSize: TabBarIndicatorSize.tab,
                         indicatorPadding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 6),
+                            horizontal: 6, vertical: 4),
                         dividerColor: Colors.transparent,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 0),
+                            horizontal: 16, vertical: 0),
                       ),
-                      const SizedBox(height: 7),
+                      const SizedBox(height: 8),
+                      Container(height: 1, color: NewPalette.border),
                     ],
                   ),
                 ),
               ),
             ),
-
             SliverFillRemaining(
               child: TabBarView(
                 controller: _tab,
@@ -316,10 +315,9 @@ class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
   _SliverTabBarDelegate({required this.child});
 
   @override
-  // Height of your customized tab bar layout container segment
-  double get minExtent => 65;
+  double get minExtent => 68; // Increased from 60 to prevent bottom overflow
   @override
-  double get maxExtent => 65;
+  double get maxExtent => 68; // Increased from 60
 
   @override
   Widget build(
@@ -381,10 +379,6 @@ class _FeedListState extends ConsumerState<_FeedList>
           child: Text('Error: $e',
               style: const TextStyle(color: Colors.redAccent))),
       data: (livePosts) {
-        // Defensive filter: video posts must never appear in the feed, only
-        // in Reels — regardless of what the underlying stream/provider
-        // returns. This guards against any upstream query (e.g. inside
-        // feed_provider.dart) that hasn't been updated to exclude them.
         final all = [...livePosts, ...pagination.extra]
             .where((p) => !p.hasVideo)
             .toList();
@@ -404,12 +398,12 @@ class _FeedListState extends ConsumerState<_FeedList>
             cacheExtent: 500,
             addAutomaticKeepAlives: true,
             addRepaintBoundaries: true,
-            padding: const EdgeInsets.only(top: 10, bottom: 100),
+            padding: const EdgeInsets.only(top: 8, bottom: 100),
             itemCount: all.length + (pagination.isLoadingMore ? 1 : 0),
             itemBuilder: (ctx, i) {
               if (i == all.length) {
                 return Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Center(
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: NewPalette.primary)),
@@ -441,8 +435,8 @@ class _ShimmerFeed extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         height: 150,
         decoration: BoxDecoration(
-          color: NewPalette.cardBg,
-          borderRadius: BorderRadius.circular(16),
+          color: NewPalette.background,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: NewPalette.border),
         ),
       ).animate(delay: Duration(milliseconds: i * 80)).shimmer(
@@ -465,16 +459,15 @@ class _EmptyState extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 100,
-            height: 100,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: NewPalette.primarySoft,
               shape: BoxShape.circle,
-              border: Border.all(
-                  color: NewPalette.primary.withOpacity(0.2), width: 2),
+              border: Border.all(color: NewPalette.border, width: 1),
             ),
             child:
-                const Center(child: Text('🫧', style: TextStyle(fontSize: 48))),
+                const Center(child: Text('🫧', style: TextStyle(fontSize: 36))),
           ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(
               begin: const Offset(1, 1),
               end: const Offset(1.08, 1.08),
@@ -492,7 +485,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Be the first to share something!',
-            style: TextStyle(fontSize: 13, color: NewPalette.surfaceMuted),
+            style: TextStyle(fontSize: 13, color: NewPalette.textMuted),
           ),
         ],
       ),

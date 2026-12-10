@@ -2,24 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../post/data/post_service.dart';
 
-// Locally defined palette tokens based on your specified hex codes
 class NewPalette {
   static bool isDark = true;
   static void sync(BuildContext context) {
     isDark = Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color get primary => isDark ? const Color(0xFF8C97B8) : Colors.red;
-  static Color get background =>
-      isDark ? const Color(0xFF0D0D10) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFFB5B5B5);
+  static Color get primary => const Color(0xFF1C1C1F);
+  static Color get background => const Color(0xFFFFFFFF);
+  static Color get white => const Color(0xFF1C1C1F);
+  static Color get surfaceMuted => const Color(0xFF6B7280);
 
-  static Color get cardBg => surfaceMuted.withOpacity(0.12);
-  static Color get border => surfaceMuted.withOpacity(0.25);
-  static Color get primarySoft => primary.withOpacity(0.15);
-  static Color get textMuted => surfaceMuted.withOpacity(0.7);
+  static Color get cardBg => const Color(0xFFFFFFFF);
+  static Color get border => const Color(0xFFE5E7EB);
+  static Color get primarySoft => const Color(0xFFF3F4F6);
+  static Color get textMuted => const Color(0xFF9CA3AF);
 }
 
 class ReportSheet extends ConsumerStatefulWidget {
@@ -52,13 +49,19 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Report submitted. Thank you. 🛡️',
-                style: TextStyle(
-                    color: NewPalette.background, fontWeight: FontWeight.bold)),
+            content: const Text(
+              'Report submitted. Thank you.',
+              style: TextStyle(
+                fontFamily: 'Nunito',
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             backgroundColor: NewPalette.primary,
             behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
         );
       }
@@ -67,7 +70,9 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error: $e'), backgroundColor: Colors.redAccent),
+            content: Text('Error: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
         );
       }
     }
@@ -80,94 +85,114 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 14,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       decoration: BoxDecoration(
         color: NewPalette.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: NewPalette.border, width: 1.5)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: NewPalette.border, width: 1)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Handle bar
+          // Drag handle
           Center(
             child: Container(
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                  color: NewPalette.border,
-                  borderRadius: BorderRadius.circular(2)),
+                color: NewPalette.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
+                  color: NewPalette.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: NewPalette.border),
                 ),
-                child: const Icon(Icons.flag_rounded,
-                    color: Colors.redAccent, size: 20),
+                child: Icon(Icons.flag_outlined,
+                    color: NewPalette.white, size: 18),
               ),
               const SizedBox(width: 12),
-              Text('Report Post',
-                  style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: NewPalette.white)),
+              Text(
+                'Report Post',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: NewPalette.white,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             'Why are you reporting this? We review all reports within 24 hours.',
-            style: TextStyle(fontSize: 12, color: NewPalette.surfaceMuted),
+            style: TextStyle(
+              fontFamily: 'Nunito',
+              fontSize: 13,
+              color: NewPalette.surfaceMuted,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           ..._reasons.map((r) {
             final isSelected = _selected == r.$1;
             return GestureDetector(
               onTap: () => setState(() => _selected = r.$1),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
+                duration: const Duration(milliseconds: 150),
                 margin: const EdgeInsets.only(bottom: 8),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color:
-                      isSelected ? NewPalette.primarySoft : NewPalette.cardBg,
-                  borderRadius: BorderRadius.circular(14),
+                  color: isSelected
+                      ? NewPalette.primarySoft
+                      : NewPalette.background,
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected ? NewPalette.primary : NewPalette.border,
-                    width: isSelected ? 1.5 : 1,
+                    width: isSelected ? 1.4 : 1.0,
                   ),
                 ),
                 child: Row(
                   children: [
-                    Icon(r.$2,
-                        size: 18,
-                        color: isSelected
-                            ? NewPalette.primary
-                            : NewPalette.textMuted),
+                    Icon(
+                      r.$2,
+                      size: 18,
+                      color: isSelected
+                          ? NewPalette.primary
+                          : NewPalette.surfaceMuted,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(r.$1,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isSelected
-                                ? NewPalette.white
-                                : NewPalette.surfaceMuted,
-                            fontWeight:
-                                isSelected ? FontWeight.w600 : FontWeight.w400,
-                          )),
+                      child: Text(
+                        r.$1,
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 13,
+                          color: isSelected
+                              ? NewPalette.white
+                              : NewPalette.surfaceMuted,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
                     ),
                     if (isSelected)
-                      Icon(Icons.check_circle_rounded,
-                          size: 16, color: NewPalette.primary),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 16,
+                        color: NewPalette.primary,
+                      ),
                   ],
                 ),
               ),
@@ -176,26 +201,35 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 50,
+            height: 44,
             child: ElevatedButton(
               onPressed: _selected == null || _submitting ? null : _submit,
               style: ElevatedButton.styleFrom(
+                elevation: 0,
                 backgroundColor: NewPalette.primary,
                 disabledBackgroundColor: NewPalette.border,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               child: _submitting
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: NewPalette.background))
-                  : Text('Submit Report',
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Submit Report',
                       style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: NewPalette.background)),
+                        fontFamily: 'Nunito',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
             ),
           ),
         ],
