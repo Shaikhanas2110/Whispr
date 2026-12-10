@@ -10,7 +10,7 @@ import '../../post/domain/post_model.dart';
 import 'sparks_card.dart';
 import '../data/sparks_video_cache.dart';
 
-class NewPalette {
+class ReelsPalette {
   static bool isDark = true;
   static void sync(BuildContext context) {
     isDark = Theme.of(context).brightness == Brightness.dark;
@@ -182,7 +182,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    NewPalette.sync(context);
+    ReelsPalette.sync(context);
     final state = ref.watch(reelsProvider);
 
     final signature = state.posts.map((p) => p.id).join(',');
@@ -196,7 +196,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
     return Semantics(
       label: "SparksScreen",
       child: Scaffold(
-        backgroundColor: NewPalette.background,
+        backgroundColor: ReelsPalette.background,
         body: Stack(
           children: [
             if (state.isLoading)
@@ -216,7 +216,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
             else
               RefreshIndicator(
                 color: Colors.white,
-                backgroundColor: NewPalette.primarySoft,
+                backgroundColor: ReelsPalette.primarySoft,
                 onRefresh: () => ref.read(reelsProvider.notifier).refresh(),
                 child: PageView.builder(
                   controller: _pageCtrl,
@@ -292,7 +292,7 @@ class _ReelsErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    NewPalette.sync(context);
+    ReelsPalette.sync(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -331,7 +331,7 @@ class _ReelsErrorState extends StatelessWidget {
                     ? 'Open the debug console — Firestore prints a direct link to auto-create the missing index (status + hasVideo + createdAt).'
                     : message,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: NewPalette.textMuted),
+                style: TextStyle(fontSize: 12.5, color: ReelsPalette.textMuted),
               ),
               const SizedBox(height: 20),
               Semantics(
@@ -370,7 +370,7 @@ class _EmptyReels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    NewPalette.sync(context);
+    ReelsPalette.sync(context);
     return Center(
       child: Semantics(
         label: "EmptySparksState",
@@ -381,9 +381,9 @@ class _EmptyReels extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: NewPalette.primarySoft,
+                color: ReelsPalette.primarySoft,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: NewPalette.border),
+                border: Border.all(color: ReelsPalette.border),
               ),
               child: const Icon(Icons.videocam_off_outlined,
                   size: 28, color: Colors.white70),
@@ -401,7 +401,7 @@ class _EmptyReels extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Post a video to start the feed!',
-              style: TextStyle(fontSize: 12.5, color: NewPalette.textMuted),
+              style: TextStyle(fontSize: 12.5, color: ReelsPalette.textMuted),
             ),
           ],
         ),

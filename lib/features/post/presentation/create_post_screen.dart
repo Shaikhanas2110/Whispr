@@ -15,23 +15,7 @@ import '../../post/data/post_service.dart';
 import '../../post/data/moderation_service.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/w_avatar.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary => const Color(0xFF1C1C1F);
-  static Color get background => const Color(0xFFFFFFFF);
-  static Color get white => const Color(0xFF1C1C1F);
-  static Color get surfaceMuted => const Color(0xFF6B7280);
-
-  static Color get cardBg => const Color(0xFFFFFFFF);
-  static Color get border => const Color(0xFFE5E7EB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-  static Color get textMuted => const Color(0xFF9CA3AF);
-}
+import 'package:whispr/app/palette.dart';
 
 class CreatePostScreen extends ConsumerStatefulWidget {
   final String? initialCommunityId;

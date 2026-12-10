@@ -1,0 +1,3 @@
+- When i change the theme , everything works perfectly but in the instance i change the theme , the panel that has the theme change switch does not change the theme , but if i close and open again it changes then
+- fix GIFs not playing 
+- Do some performance improvements if possible , especially for animations

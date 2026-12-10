@@ -11,25 +11,7 @@ import '../../moderation/presentation/report_sheet.dart';
 import '../../../shared/widgets/w_avatar.dart';
 import '../../../shared/widgets/hashtag_text.dart';
 import '../presentation/post_video_player.dart';
-
-class NewPalette {
-  static bool isDark = true;
-  static void sync(BuildContext context) {
-    isDark = Theme.of(context).brightness == Brightness.dark;
-  }
-
-  static Color get primary =>
-      isDark ? const Color(0xFF1C1C1F) : const Color(0xFF1C1C1F);
-  static Color get background =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFFFFFFFF);
-  static Color get white =>
-      isDark ? const Color(0xFF1C1C1F) : const Color(0xFF1C1C1F);
-
-  static Color get glassBorder => const Color(0xFFE5E7EB);
-  static Color get textMuted => const Color(0xFF6B7280);
-  static Color get buttonBg => const Color(0xFFF9FAFB);
-  static Color get primarySoft => const Color(0xFFF3F4F6);
-}
+import 'package:whispr/app/palette.dart';
 
 class PostCard extends ConsumerStatefulWidget {
   final WPost post;

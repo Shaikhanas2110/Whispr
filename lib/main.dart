@@ -11,6 +11,7 @@ import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:rive/rive.dart' as rive;
 import 'package:whispr/features/notifications/data/push_notification_service.dart';
 import 'app/theme.dart';
+import 'app/palette.dart';
 import 'app/router.dart';
 import 'firebase_options.dart';
 
@@ -88,6 +89,11 @@ class WhisprApp extends ConsumerWidget {
       darkTheme: WTheme.dark,
       themeMode: themeMode,
       routerConfig: router,
+      builder: (context, child) {
+        // Keep the shared palette in step with the active theme.
+        NewPalette.sync(context);
+        return child ?? const SizedBox.shrink();
+      },
     );
   }
 }
