@@ -247,21 +247,22 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             icon: Icon(Icons.share_outlined, color: NewPalette.white, size: 20),
             onPressed: () async {
               final post =
-                  ref.read(_postDetailProvider(widget.postId)).valueOrNull;
+                  ref.read(_postDetailProvider(widget.postId)).value;
               if (post != null) {
                 final url = 'https://undertone.app/post/${post.id}';
                 final preview = post.content.length > 100
                     ? '${post.content.substring(0, 100)}…'
                     : post.content;
-                await Share.share('$preview\n\n$url',
-                    subject: 'Check this out on Undertone');
+                await SharePlus.instance.share(ShareParams(
+                    text: '$preview\n\n$url',
+                    subject: 'Check this out on Undertone'));
               }
             },
           ),
           postAsync.maybeWhen(
             data: (post) {
               if (post == null) return const SizedBox.shrink();
-              final currentUserId = currentUserAsync.valueOrNull?.uid;
+              final currentUserId = currentUserAsync.value?.uid;
               if (currentUserId == post.authorId) {
                 return IconButton(
                   icon: const Icon(Icons.delete_outline_rounded,

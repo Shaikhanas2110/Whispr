@@ -14,11 +14,12 @@ import '../features/profile/presentation/profile_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/search/presentation/search_screen.dart';
 
-final _rootKey = GlobalKey<NavigatorState>();
+/// Shared with PushNotificationService so notification taps can navigate.
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) => GoRouter(
-      navigatorKey: _rootKey,
+      navigatorKey: rootNavigatorKey,
       initialLocation: '/splash',
       routes: [
         GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
@@ -36,22 +37,22 @@ final routerProvider = Provider<GoRouter>((ref) => GoRouter(
         ),
         GoRoute(
           path: '/post/:id',
-          parentNavigatorKey: _rootKey,
+          parentNavigatorKey: rootNavigatorKey,
           builder: (_, s) => PostDetailScreen(postId: s.pathParameters['id']!),
         ),
         GoRoute(
           path: '/community/:id',
-          parentNavigatorKey: _rootKey,
+          parentNavigatorKey: rootNavigatorKey,
           builder: (_, s) =>
               CommunityDetailScreen(communityId: s.pathParameters['id']!),
         ),
         GoRoute(
             path: '/reels',
-            parentNavigatorKey: _rootKey,
+            parentNavigatorKey: rootNavigatorKey,
             builder: (_, __) => const ReelsScreen()),
         GoRoute(
           path: '/search',
-          parentNavigatorKey: _rootKey,
+          parentNavigatorKey: rootNavigatorKey,
           builder: (_, s) =>
               SearchScreen(initialHashtag: s.uri.queryParameters['q']),
         ),

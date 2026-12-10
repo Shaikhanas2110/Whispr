@@ -172,8 +172,8 @@ class _ReelCardState extends ConsumerState<ReelCard> {
     final preview = widget.post.content.length > 100
         ? '${widget.post.content.substring(0, 100)}…'
         : widget.post.content;
-    await Share.share('$preview\n\n$url',
-        subject: 'Check this clip on Undertone');
+    await SharePlus.instance.share(ShareParams(
+        text: '$preview\n\n$url', subject: 'Check this clip on Undertone'));
   }
 
   void _openComments() {

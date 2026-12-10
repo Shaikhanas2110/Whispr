@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +9,8 @@ import '../data/notification_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-
+  // Runs in its own isolate: Firebase must be initialised again here.
+  await Firebase.initializeApp();
 }
 
 /// Wires up push notifications: permission prompt, token sync to
@@ -17,10 +20,11 @@ class PushNotificationService {
   PushNotificationService._();
   static final PushNotificationService instance = PushNotificationService._();
 
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  // Lazy: only touched after Firebase.initializeApp() has completed.
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
-  final NotificationService _notifService = NotificationService();
+  late final NotificationService _notifService = NotificationService();
 
   GlobalKey<NavigatorState>? _navigatorKey;
   bool _initialized = false;
@@ -31,9 +35,13 @@ class PushNotificationService {
     _initialized = true;
     _navigatorKey = navigatorKey;
 
-    await _messaging.requestPermission(alert: true, badge: true, sound: true);
-    await _initLocalNotifications();
-    await syncTokenForCurrentUser();
+    try {
+      await _messaging.requestPermission(alert: true, badge: true, sound: true);
+      await _initLocalNotifications();
+      await syncTokenForCurrentUser();
+    } catch (e) {
+      debugPrint('Push setup step failed: $e');
+    }
 
     _messaging.onTokenRefresh.listen((token) async {
       final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -55,7 +63,7 @@ class PushNotificationService {
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosInit = DarwinInitializationSettings();
     await _local.initialize(
-      const InitializationSettings(android: androidInit, iOS: iosInit),
+      settings: const InitializationSettings(android: androidInit, iOS: iosInit),
       onDidReceiveNotificationResponse: (response) {
         final postId = response.payload;
         if (postId != null && postId.isNotEmpty) {
@@ -70,25 +78,33 @@ class PushNotificationService {
   Future<void> syncTokenForCurrentUser() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    final token = await _messaging.getToken();
-    if (token != null) await _notifService.saveFcmToken(uid, token);
+    try {
+      final token = await _messaging.getToken();
+      if (token != null) await _notifService.saveFcmToken(uid, token);
+    } catch (e) {
+      debugPrint('FCM token sync failed: $e');
+    }
   }
 
   /// Call on sign-out so this device stops receiving pushes for the
   /// account that just logged out.
   Future<void> clearTokenForUser(String uid) async {
-    final token = await _messaging.getToken();
-    if (token != null) await _notifService.removeFcmToken(uid, token);
+    try {
+      final token = await _messaging.getToken();
+      if (token != null) await _notifService.removeFcmToken(uid, token);
+    } catch (e) {
+      debugPrint('FCM token clear failed: $e');
+    }
   }
 
   void _showLocalNotification(RemoteMessage message) {
     final notification = message.notification;
     if (notification == null) return;
     _local.show(
-      notification.hashCode,
-      notification.title,
-      notification.body,
-      const NotificationDetails(
+      id: notification.hashCode,
+      title: notification.title,
+      body: notification.body,
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'whispr_default',
           'Whispr notifications',

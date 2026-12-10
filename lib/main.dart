@@ -1,20 +1,28 @@
+import 'dart:ui';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
+import 'package:rive/rive.dart' as rive;
 import 'package:whispr/features/notifications/data/push_notification_service.dart';
 import 'app/theme.dart';
 import 'app/router.dart';
 import 'firebase_options.dart';
 
-void main() async {
-  final rootNavigatorKey = GlobalKey<NavigatorState>();
-
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+
+  try {
+    await SystemChrome.setPreferredOrientations(
+        [DeviceOrientation.portraitUp]);
+  } catch (e) {
+    debugPrint('Failed to lock orientation: $e');
+  }
 
   try {
     await FlutterDisplayMode.setHighRefreshRate();
@@ -22,18 +30,48 @@ void main() async {
     debugPrint('Failed to set high refresh rate: $e');
   }
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  FlutterError.onError = (errorDetails) {
-    FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
-  };
+  try {
+    await rive.RiveNative.init();
+  } catch (e) {
+    debugPrint('Rive init failed: $e');
+  }
 
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  await PushNotificationService.instance
-      .initialize(navigatorKey: rootNavigatorKey);
+  var firebaseReady = false;
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    firebaseReady = true;
+  } catch (e, st) {
+    debugPrint('Firebase init failed: $e\n$st');
+  }
 
+  if (firebaseReady) {
+    FlutterError.onError =
+        FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
+
+  // Show the UI first; push setup must never block or crash app start-up.
   runApp(const ProviderScope(child: WhisprApp()));
+
+  if (firebaseReady) {
+    _initPush();
+  }
+}
+
+Future<void> _initPush() async {
+  try {
+    await PushNotificationService.instance
+        .initialize(navigatorKey: rootNavigatorKey);
+  } catch (e, st) {
+    debugPrint('Push init failed: $e\n$st');
+    FirebaseCrashlytics.instance.recordError(e, st);
+  }
 }
 
 class WhisprApp extends ConsumerWidget {

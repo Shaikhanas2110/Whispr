@@ -520,7 +520,7 @@ class _CommunityCard extends ConsumerWidget {
     final String communityId = data['id'] as String;
 
     final joinedAsync = ref.watch(joinedCommunitiesProvider);
-    final isJoined = joinedAsync.valueOrNull?.contains(communityId) ?? false;
+    final isJoined = joinedAsync.value?.contains(communityId) ?? false;
 
     final int baseMembers = data['members'] as int? ?? 0;
     final int realMembers = isJoined ? baseMembers + 1 : baseMembers;

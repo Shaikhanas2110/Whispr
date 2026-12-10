@@ -69,5 +69,7 @@ class HashtagText extends StatelessWidget {
 Future<void> sharePost(String postId, String preview) async {
   final url = 'https://whispr.app/post/$postId';
   final text = '${preview.length > 100 ? '${preview.substring(0, 100)}…' : preview}\n\n$url';
-  await Share.share(text, subject: 'Check this Whispr 🫧');
+  await SharePlus.instance.share(
+    ShareParams(text: text, subject: 'Check this Whispr 🫧'),
+  );
 }

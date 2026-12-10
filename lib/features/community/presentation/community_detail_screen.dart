@@ -36,7 +36,7 @@ class CommunityDetailScreen extends ConsumerWidget {
     final communitiesAsync = ref.watch(communitiesStreamProvider);
 
     final normalizedTargetId = communityId.trim().toLowerCase();
-    final isJoined = joinedAsync.valueOrNull?.any(
+    final isJoined = joinedAsync.value?.any(
           (id) => id.trim().toLowerCase() == normalizedTargetId,
         ) ??
         false;

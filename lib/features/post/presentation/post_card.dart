@@ -140,8 +140,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                 final preview = _post.content.length > 100
                     ? '${_post.content.substring(0, 100)}…'
                     : _post.content;
-                await Share.share('$preview\n\n$url',
-                    subject: 'Check this out on Undertone');
+                await SharePlus.instance.share(ShareParams(
+                    text: '$preview\n\n$url',
+                    subject: 'Check this out on Undertone'));
               },
             ),
             _MenuTile(
@@ -364,7 +365,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                 GestureDetector(
                   onTap: () async {
                     final url = 'https://undertone.app/post/${_post.id}';
-                    await Share.share(_post.content + '\n\n' + url);
+                    await SharePlus.instance
+                        .share(ShareParams(text: '${_post.content}\n\n$url'));
                   },
                   child: Container(
                     width: 32,
