@@ -44,7 +44,7 @@ class WhisprApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
-      title: 'Whispr',
+      title: 'Undertone',
       debugShowCheckedModeBanner: false,
       theme: WTheme.light,
       darkTheme: WTheme.dark,
@@ -52,4 +52,5 @@ class WhisprApp extends ConsumerWidget {
       routerConfig: router,
     );
   }
+
 }
