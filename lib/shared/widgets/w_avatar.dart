@@ -47,7 +47,6 @@ class WAvatar extends StatelessWidget {
     );
 
     if (!isPremium) return avatar;
-
     return Stack(
       children: [
         avatar,
