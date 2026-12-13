@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../app/theme.dart';
 
-/// Renders text with tappable #hashtags highlighted in purple.
+
 class HashtagText extends StatelessWidget {
   final String text;
   final TextStyle? style;
